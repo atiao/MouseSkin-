@@ -1,0 +1,280 @@
+#!/usr/bin/env node
+// MouseSkin 素材工作台 · 本地服务（零依赖，Node 18+）
+// 用法：node tools/workbench/server.mjs [--port 8787] [--no-open]
+// 职责：托管可视化界面 + 接收上传的图片/声音素材 → 写入 packs/<slug>/ → 调用引擎 --pack-check 校验 → 提供 zip 下载
+
+import http from 'node:http';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync, spawn } from 'node:child_process';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, '..', '..');
+const PUBLIC = path.join(__dirname, 'public');
+const PACKS = path.join(ROOT, 'packs');
+const APP_BIN = path.join(ROOT, 'build', 'MeowCursor');
+const APP_BUNDLE = path.join(ROOT, 'build', 'MeowCursor.app');
+
+const args = process.argv.slice(2);
+const portArg = args.indexOf('--port');
+const PORT = portArg >= 0 ? Number(args[portArg + 1]) : Number(process.env.PORT || 8787);
+const NO_OPEN = args.includes('--no-open');
+
+const ANIM_KEYS = ['idle', 'walk', 'run', 'click', 'roll', 'nap', 'drag'];
+const SOUND_KEYS = ['click', 'roll'];
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp', '.gif': 'image/gif', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.aiff': 'audio/aiff', '.aif': 'audio/aiff', '.m4a': 'audio/mp4',
+  '.ogg': 'audio/ogg', '.wasm': 'application/wasm', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf',
+};
+
+function json(res, code, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
+  res.end(body);
+}
+
+function safeSlug(s) {
+  return typeof s === 'string' && /^[a-z0-9][a-z0-9-_]{1,40}$/.test(s);
+}
+
+function readBody(req, limit = 160 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > limit) { reject(new Error('请求体过大（上限 160MB）')); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', reject);
+  });
+}
+
+function decodeDataURL(dataURL) {
+  const m = /^data:([^;,]+);base64,(.+)$/s.exec(dataURL || '');
+  if (!m) throw new Error('素材数据格式不是 base64 dataURL');
+  return { mime: m[1], buf: Buffer.from(m[2], 'base64') };
+}
+
+function runPackCheck(dir) {
+  if (!fs.existsSync(APP_BIN)) return { ran: false, ok: false, output: '尚未构建引擎（先运行 ./build.sh），已跳过自动校验；素材包仍已写入磁盘。' };
+  const r = spawnSync(APP_BIN, ['--pack-check', dir], { encoding: 'utf8', timeout: 20000 });
+  return { ran: true, ok: r.status === 0, output: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+}
+
+async function handleSave(req, res) {
+  let payload;
+  try {
+    payload = JSON.parse((await readBody(req)).toString('utf8'));
+  } catch (e) {
+    return json(res, 400, { ok: false, error: `请求解析失败：${e.message}` });
+  }
+  const slug = String(payload.slug || '').trim();
+  if (!safeSlug(slug)) return json(res, 400, { ok: false, error: '素材包标识 slug 需为 2~41 位小写字母/数字/-/_，且以字母或数字开头' });
+  if (slug === 'cat-example') return json(res, 400, { ok: false, error: 'cat-example 是内置示例包，请换一个标识（例如 my-cat）' });
+
+  const cw = Number(payload.canvas?.width), ch = Number(payload.canvas?.height);
+  if (!(cw >= 32 && cw <= 2048 && ch >= 32 && ch <= 2048)) return json(res, 400, { ok: false, error: '画布宽高需在 32~2048 之间' });
+
+  const animations = payload.animations && typeof payload.animations === 'object' ? payload.animations : {};
+  const animsOut = {};
+  const files = [];
+  let frameTotal = 0;
+  for (const key of ANIM_KEYS) {
+    const a = animations[key];
+    if (!a || !Array.isArray(a.frames) || a.frames.length === 0) continue;
+    if (a.frames.length > 60) return json(res, 400, { ok: false, error: `动画 ${key} 帧数过多（上限 60）` });
+    const rels = [];
+    for (let i = 0; i < a.frames.length; i++) {
+      let dec;
+      try { dec = decodeDataURL(a.frames[i]); } catch (e) { return json(res, 400, { ok: false, error: `${key} 第 ${i + 1} 帧：${e.message}` }); }
+      if (!/^image\/(png|jpeg|webp)$/.test(dec.mime)) return json(res, 400, { ok: false, error: `${key} 第 ${i + 1} 帧图片类型仅支持 png/jpeg/webp` });
+      const ext = dec.mime === 'image/jpeg' ? 'jpg' : dec.mime.split('/')[1];
+      const rel = `${key}/${String(i).padStart(2, '0')}.${ext}`;
+      files.push({ rel, buf: dec.buf });
+      rels.push(rel);
+      frameTotal++;
+    }
+    const fps = Math.min(60, Math.max(0.5, Number(a.fps) || 10));
+    animsOut[key] = { frames: rels, fps, loop: a.loop !== false };
+  }
+  if (frameTotal === 0) return json(res, 400, { ok: false, error: '至少为一个状态上传图片帧（建议先上传 idle / walk）' });
+
+  const soundsOut = {};
+  const soundsIn = payload.sounds && typeof payload.sounds === 'object' ? payload.sounds : {};
+  const usedNames = new Set();
+  for (const key of SOUND_KEYS) {
+    const s = soundsIn[key];
+    if (!s || !s.dataURL) continue;
+    let dec;
+    try { dec = decodeDataURL(s.dataURL); } catch (e) { return json(res, 400, { ok: false, error: `声音 ${key}：${e.message}` }); }
+    if (!/^audio\//.test(dec.mime)) return json(res, 400, { ok: false, error: `声音 ${key} 不是音频文件` });
+    let base = path.basename(String(s.filename || `${key}.wav`)).replace(/[^\w.\-]+/g, '_');
+    if (!/\.[a-z0-9]{2,5}$/i.test(base)) {
+      const extMap = { 'audio/wav': 'wav', 'audio/x-wav': 'wav', 'audio/wave': 'wav', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/aiff': 'aiff', 'audio/x-aiff': 'aiff', 'audio/mp4': 'm4a', 'audio/x-m4a': 'm4a', 'audio/ogg': 'ogg', 'audio/flac': 'flac' };
+      base += '.' + (extMap[dec.mime] || 'wav');
+    }
+    let name = base, n = 2;
+    while (usedNames.has(name)) { name = base.replace(/(\.[^.]+)$/, `-${n}$1`); n++; }
+    usedNames.add(name);
+    const rel = `sounds/${name}`;
+    files.push({ rel, buf: dec.buf });
+    soundsOut[key] = { file: rel, volume: Math.min(1, Math.max(0, Number(s.volume ?? 1))) };
+  }
+
+  // 写入磁盘（先写临时目录再替换，避免半成品）
+  await fsp.mkdir(PACKS, { recursive: true });
+  const target = path.join(PACKS, slug);
+  const tmp = path.join(PACKS, `.tmp-${slug}-${Date.now()}`);
+  try {
+    for (const f of files) {
+      const fp = path.join(tmp, f.rel);
+      await fsp.mkdir(path.dirname(fp), { recursive: true });
+      await fsp.writeFile(fp, f.buf);
+    }
+    const manifest = {
+      name: String(payload.name || slug).slice(0, 60),
+      version: 1,
+      canvas: { width: cw, height: ch },
+      hotspot: {
+        x: Math.min(cw, Math.max(0, Number(payload.hotspot?.x ?? cw / 2))),
+        y: Math.min(ch, Math.max(0, Number(payload.hotspot?.y ?? ch * 0.86))),
+      },
+      scale: Math.min(4, Math.max(0.2, Number(payload.scale ?? 1))),
+      mirror: payload.mirror !== false,
+      particles: payload.particles === true,
+      follow: { x: Number(payload.follow?.x ?? 0) || 0, y: Number(payload.follow?.y ?? 0) || 0 },
+      animations: animsOut,
+      sounds: soundsOut,
+    };
+    await fsp.writeFile(path.join(tmp, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
+    await fsp.rm(target, { recursive: true, force: true });
+    await fsp.rename(tmp, target);
+  } catch (e) {
+    await fsp.rm(tmp, { recursive: true, force: true });
+    return json(res, 500, { ok: false, error: `写入素材包失败：${e.message}` });
+  }
+
+  const check = runPackCheck(target);
+  const rel = path.relative(ROOT, target);
+  json(res, 200, {
+    ok: true, slug, dir: target, relDir: rel, frames: frameTotal, animations: Object.keys(animsOut), sounds: Object.keys(soundsOut),
+    check, zipUrl: `/api/zip/${slug}`,
+    // `open` 启动的 App 工作目录是 `/`，因此 --theme 必须给绝对路径
+    launchCommand: `open "${APP_BUNDLE}" --args --theme "${target}"`,
+    launchCommandWithSound: Object.keys(soundsOut).length ? `open "${APP_BUNDLE}" --args --theme "${target}" --sound` : '',
+    message: `素材包已生成：${rel}（${frameTotal} 帧${Object.keys(soundsOut).length ? ' + ' + Object.keys(soundsOut).length + ' 个声音' : ''}）`,
+  });
+}
+
+async function handleZip(res, slug) {
+  if (!safeSlug(slug)) return json(res, 400, { ok: false, error: 'bad slug' });
+  const dir = path.join(PACKS, slug);
+  if (!fs.existsSync(path.join(dir, 'manifest.json'))) return json(res, 404, { ok: false, error: '素材包不存在' });
+  const tmpZip = path.join(ROOT, 'build', `.${slug}.${Date.now()}.zip`);
+  await fsp.mkdir(path.dirname(tmpZip), { recursive: true });
+  const r = spawnSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', dir, tmpZip], { encoding: 'utf8' });
+  if (r.status !== 0 || !fs.existsSync(tmpZip)) return json(res, 500, { ok: false, error: '打包失败：' + (r.stderr || '') });
+  const buf = await fsp.readFile(tmpZip);
+  fsp.rm(tmpZip, { force: true });
+  res.writeHead(200, {
+    'Content-Type': 'application/zip',
+    'Content-Length': buf.length,
+    'Content-Disposition': `attachment; filename="${slug}.meowpack.zip"`,
+  });
+  res.end(buf);
+}
+
+async function listPacks() {
+  try {
+    const ents = await fsp.readdir(PACKS, { withFileTypes: true });
+    const out = [];
+    for (const e of ents) {
+      if (!e.isDirectory() || e.name.startsWith('.')) continue;
+      let name = e.name, frames = 0;
+      try {
+        const m = JSON.parse(await fsp.readFile(path.join(PACKS, e.name, 'manifest.json'), 'utf8'));
+        name = m.name || e.name;
+        frames = Object.values(m.animations || {}).reduce((n, a) => n + (a.frames?.length || 0), 0);
+      } catch { /* 非素材包目录，忽略 */ }
+      out.push({ slug: e.name, name, frames });
+    }
+    return out.sort((a, b) => a.slug.localeCompare(b.slug));
+  } catch { return []; }
+}
+
+async function serveFile(res, filePath) {
+  try {
+    const st = await fsp.stat(filePath);
+    if (!st.isFile()) throw new Error('not file');
+    const ext = path.extname(filePath).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(filePath).pipe(res);
+  } catch {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not Found');
+  }
+}
+
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
+    let pathname = decodeURIComponent(url.pathname);
+
+    if (req.method === 'GET' && pathname === '/api/info') {
+      return json(res, 200, { ok: true, appBuilt: fs.existsSync(APP_BIN), appBundle: APP_BUNDLE, root: ROOT, packs: await listPacks(), port: PORT });
+    }
+    if (req.method === 'GET' && pathname === '/api/packs') {
+      return json(res, 200, { ok: true, packs: await listPacks() });
+    }
+    if (req.method === 'POST' && pathname === '/api/save') {
+      return await handleSave(req, res);
+    }
+    if (req.method === 'GET' && pathname.startsWith('/api/zip/')) {
+      return await handleZip(res, pathname.slice('/api/zip/'.length));
+    }
+    if (req.method === 'GET' && pathname === '/') {
+      pathname = '/index.html';
+    }
+    if (req.method === 'GET' && pathname.startsWith('/repo/')) {
+      const rel = pathname.slice('/repo/'.length);
+      const fp = path.resolve(ROOT, rel);
+      if (!fp.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
+      return await serveFile(res, fp);
+    }
+    if (req.method === 'GET') {
+      const fp = path.resolve(PUBLIC, '.' + pathname);
+      if (!fp.startsWith(PUBLIC + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
+      return await serveFile(res, fp);
+    }
+    json(res, 404, { ok: false, error: 'not found' });
+  } catch (e) {
+    json(res, 500, { ok: false, error: e.message });
+  }
+});
+
+server.on('error', (e) => {
+  if (e.code === 'EADDRINUSE') {
+    console.error(`端口 ${PORT} 已被占用，请换一个：node tools/workbench/server.mjs --port ${PORT + 1}`);
+  } else {
+    console.error('服务启动失败：', e.message);
+  }
+  process.exit(1);
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${PORT}/`;
+  console.log(`\n🐱 MouseSkin 素材工作台已启动：${url}`);
+  console.log(`   仓库：${ROOT}`);
+  console.log(`   引擎：${fs.existsSync(APP_BIN) ? '已构建（生成素材包后会自动 --pack-check 校验）' : '未构建（可先运行 ./build.sh）'}`);
+  console.log('   按 Ctrl+C 结束服务\n');
+  if (!NO_OPEN) {
+    try { spawn('open', [url], { stdio: 'ignore', detached: true }).unref(); } catch { /* ignore */ }
+  }
+});

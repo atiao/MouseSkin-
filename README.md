@@ -1,0 +1,170 @@
+# 喵喵指针 · MeowCursor
+
+用一只原创手绘小猫替换 macOS 系统鼠标指针（受 catcursor.space 的交互概念启发，美术与代码全部原创）。**全程静音**：没有任何合成音、没有音频素材、没有"喵"声；只有当外部素材包自带声音且启动时显式加 `--sound` 才会出声。
+
+已按「**通用鼠标指针素材引擎**」的方向拆好架构：内置矢量猫只是其中一套主题，换上一份 `manifest.json + 帧图片（+ 可选声音）` 的素材包，同一套跟随 / 走路 / 坐下 / 打盹 / 挥手 / 变换的逻辑就能驱动任意图片素材。
+
+## 当前功能（内置矢量猫）
+
+- 系统箭头被隐藏，小猫追着指针跑：走得快就小跑带尘土，停下约 1 秒坐下，再久一点（约 9 秒）趴下打盹冒 `Zzz`
+- **单击**：抬爪 → 下拍 + 星火粒子的纯视觉反馈（不发声）；**双击**：原地打滚 + 爱心粒子
+- 4 种毛色（墨黑 / 橘猫 / 奶牛 / 奶油）、3 档体型（小 / 中 / 大）
+- 细节：眨眼、抖耳朵、胡须轻颤、呼吸起伏、项圈铃铛、尾巴摇摆、转身镜像
+- 菜单栏 🐱：暂停（恢复系统指针）、毛色、体型、退出
+- 全部矢量 CoreGraphics 实时绘制，零素材文件
+- 不需要任何系统权限（无辅助功能 / 输入监控 / 屏幕录制），窗口点击穿透、不抢焦点
+
+> 当前状态：代码已构建通过，**没有启动任何实例**，不会改动你现在的鼠标。
+
+## 使用
+
+```bash
+cd MeowCursor
+open build/MeowCursor.app                              # 内置矢量猫（静音）
+open build/MeowCursor.app --args --theme packs/cat-example   # 用图片素材包驱动（相对路径按仓库根目录解析）
+```
+
+- 启动后菜单栏出现 🐱；点它可暂停、换毛色/体型、退出
+- 暂停：立即恢复系统指针并隐藏小猫（菜单栏变 💤）；退出 / 暂停 / `pkill -TERM` 都会自动恢复系统指针
+- 开机自启：系统设置 → 通用 → 登录项 → 添加 `MeowCursor.app`
+
+## 可视化素材工作台（上传图片 + 声音 → 生成素材包）
+
+零依赖本地网页工具（Node 18+，只用内置模块），启动后自动打开浏览器：
+
+```bash
+node tools/workbench/server.mjs                        # 默认 http://127.0.0.1:8787/ ，自动打开浏览器
+node tools/workbench/server.mjs --port 8788 --no-open  # 指定端口 / 不自动开浏览器
+```
+
+- **上传图片帧**：按动作状态（待机 / 行走 / 奔跑 / 点击拍打 / 双击翻滚 / 打盹 / 拖拽）点击或拖入多张 PNG / JPG / WebP / GIF；缩略图可拖动排序、逐帧删除，每个状态可设 FPS 与是否循环；首张帧图会自动填好画布尺寸与热点（底部居中）
+- **上传声音**：点击 / 翻滚两个事件各可传一个音频（wav / mp3 / m4a / aiff / ogg / flac），支持试听与音量调节
+- **实时预览**：右侧按状态播放帧动画（含缺帧回退提示），叠加画布虚线框与热点准星，显示帧号 / fps / 循环方式，支持暂停
+- **参数**：名称、slug（自动清洗，`cat-example` 保留给示例包）、画布宽高、热点、体型系数、水平镜像、点击粒子、跟随偏移
+- **一键生成**：写入 `packs/<slug>/`（`manifest.json` + 帧图 + `sounds/`）后自动调用 `MeowCursor --pack-check` 校验，并把完整输出、zip 下载链接、启动命令（静音 / `--sound`）显示在页面上。**工作台不会自动启动引擎**，是否替换系统指针由你复制命令手动执行
+- 右下角列出仓库中已有的素材包，可直接下载 zip；页面无任何外部 CDN / npm 依赖
+- 本地接口：`GET /api/info`、`GET /api/packs`、`POST /api/save`（JSON，图片帧与音频以 base64 dataURL 提交）、`GET /api/zip/<slug>`、静态资源 `public/`
+- 自动校验需要先构建引擎（`./build.sh`）；未构建时仍会写入素材包，并在结果里标黄提示
+
+## 命令行（已为"通用素材工具"备好的后端接口）
+
+| 命令 | 作用 |
+| --- | --- |
+| `MeowCursor --theme <包目录> [--sound]` | 用素材包启动（`--sound` 才播放包内声音，默认静音） |
+| `MeowCursor --pack-check <包目录>` | 校验素材包：manifest、每帧图片、声音文件；输出动画/帧数/尺寸 |
+| `MeowCursor --preview-pack <包目录> <out.png>` | 渲染素材包状态预览图（各状态实际选帧 + 镜像效果） |
+| `MeowCursor --export-cat-pack <目录>` | 把内置矢量猫烘焙成一套 PNG 帧 + manifest，作为格式参考实现 |
+| `MeowCursor --snapshot <目录>` | 渲染矢量猫姿势对照表与 1024 图标 |
+| `MeowCursor --selftest` | 无界面自检（跟随/坐下/趴睡/转身/挥爪/打滚/静音/素材包闭环） |
+| `./build.sh` | 一键：编译 → 预览图 → 导出示例素材包并校验 → 图标 → 打包签名 |
+| `MEOW_DEBUG=1` | 调试日志写入 `/tmp/meow_debug.log` |
+
+后续做**上传图片 + 声音 → 生成指针**的通用工具时，前端/工具层只需：收集素材 → 按下面的结构生成目录或 zip → 解包后调用 `--pack-check` 校验、`--preview-pack` 出预览、`--theme` 直接生效。引擎侧不需要再改。
+
+## 素材包格式
+
+```
+my-pack/
+├── manifest.json
+├── idle/00.png 01.png ...      # 帧路径相对包目录
+├── walk/00.png ...
+├── click/...
+├── roll/...
+├── nap/...
+├── run/...   drag/...          # 可选
+└── sounds/click.wav ...        # 可选
+```
+
+`manifest.json`：
+
+```json
+{
+  "name": "墨黑小猫 · 内置矢量烘焙示例",
+  "version": 1,
+  "canvas": { "width": 240, "height": 200 },
+  "hotspot": { "x": 120, "y": 172 },
+  "scale": 1.0,
+  "mirror": true,
+  "particles": false,
+  "follow": { "x": 12, "y": 1 },
+  "animations": {
+    "idle":  { "frames": ["idle/00.png", "idle/01.png"], "fps": 4,  "loop": true },
+    "walk":  { "frames": ["walk/00.png", "...8 帧..."],  "fps": 12, "loop": true },
+    "click": { "frames": ["click/00.png", "...5 帧..."], "fps": 11, "loop": false },
+    "roll":  { "frames": ["roll/00.png", "...5 帧..."],  "fps": 9,  "loop": false },
+    "nap":   { "frames": ["nap/00.png", "nap/01.png"],  "fps": 2,  "loop": true },
+    "run":   { "frames": ["..."], "fps": 16, "loop": true },
+    "drag":  { "frames": ["..."], "fps": 10, "loop": true }
+  },
+  "sounds": {
+    "click": { "file": "sounds/click.wav", "volume": 0.8 },
+    "roll":  { "file": "sounds/roll.wav",  "volume": 0.9 }
+  }
+}
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `canvas` | 逻辑画布尺寸（点）。帧图片分辨率可高于它（如 2x = 480×400），按画布矩形矢量缩放绘制 |
+| `hotspot` | 画布坐标系内的热点（左上为原点、y 向下），实时落在"锚点"上；同导出倍率无关 |
+| `follow` | 锚点相对指针的偏移（本地单位，随朝向镜像）；`(0,0)` 表示热点即指针本身；内置猫用 `(12,1)` 让前爪对准指针 |
+| `scale` | 素材包默认缩放系数（仍可被菜单栏"体型"再放大/缩小） |
+| `mirror` | 朝左时是否水平镜像；`false` 则永远使用原始朝向 |
+| `particles` | 是否叠加引擎内置的星火 / 爱心 / 尘土粒子（素材包默认 `false`） |
+| `animations` | 见下表，全部可选但至少要有 `idle` 或任意一组 |
+| `sounds` | 可选；事件只有 `click`（单击）与 `roll`（双击打滚）；**不加 `--sound` 永远静音** |
+
+动画状态映射（`SpriteRenderer.pickFrame`）：
+
+| 状态 | 触发条件 | 播放方式 |
+| --- | --- | --- |
+| `roll` | 双击打滚中 | 按进度 0→1 顺序取帧（一次性） |
+| `click` | 单击挥爪中 | 按进度 0→1 顺序取帧（一次性） |
+| `drag` | 按住拖动 | 按 `fps` 循环（缺失则落回 walk/run） |
+| `run` | 步态 > 0.62 | 帧序与步态相位绑定，走得快播得快（缺失回退 `walk`） |
+| `walk` | 步态 > 0.10 | 同上，帧序对应 1 个步态周期 |
+| `nap` | 静止约 9 秒后 | 按 `fps` 循环 |
+| `idle` | 其他 | 按 `fps` 循环 |
+| 回退 | 命名动画缺失 | `run→walk`、`drag→idle`、`nap→idle`；最终兜底取按字母序第一个动画 |
+
+## 目录结构
+
+```
+MeowCursor/
+├── Sources/
+│   ├── CatCore.swift    姿势模型（CatPose）、毛色表、体型档位、骨架求解、路径工具
+│   ├── CatArt.swift     内置矢量猫渲染（VectorCatRenderer 的底层实现）
+│   ├── Theme.swift      ★ 通用素材层：PetRenderer 协议、manifest 模型、AssetPack 加载器、SpriteRenderer、PackSoundPlayer
+│   ├── CatBrain.swift   通用"大脑"：弹簧跟随、状态机（走/坐/睡/挥爪/打滚/拖动）、粒子、click/roll 事件与限流
+│   ├── Snapshot.swift   离屏渲染：姿势表、图标、素材包导出/校验/预览
+│   ├── SelfTest.swift   --selftest 无界面自检
+│   └── main.swift       应用入口：覆盖层窗口、120Hz 轮询、光标隐藏/恢复、状态栏菜单、CLI 分发
+├── tools/workbench/
+│   ├── server.mjs        可视化工作台本地服务（零依赖 Node 18+：静态页面 + 上传保存 + zip + 自动 pack-check）
+│   └── public/index.html 工作台界面（单文件，无外部依赖）
+├── packs/
+│   ├── cat-example/      由矢量猫烘焙的示例素材包（24 帧 PNG@2x + manifest.json，静音）
+│   └── <slug>/           工作台生成的素材包（manifest.json + 各动作帧目录 + sounds/）
+├── preview/              cat_sheet.png / icon_1024.png / pack_preview.png
+├── build.sh              一键构建脚本
+└── build/MeowCursor.app  可直接运行的产物（Apple Silicon，macOS 13+，由 build.sh 生成，已 .gitignore）
+```
+
+## 工作原理
+
+| 模块 | 做法 |
+| --- | --- |
+| 覆盖层 | 每个显示器一块透明置顶 `OverlayPanel`：`level = .screenSaver`、`ignoresMouseEvents = true`、`canJoinAllSpaces + stationary + fullScreenAuxiliary`；`OverlayView.draw` 调 `PetRenderer.draw`，只在猫所在屏幕重绘 |
+| 感知指针 | 120Hz `Timer`（`.common` 模式）轮询 `NSEvent.mouseLocation` 与 `NSEvent.pressedMouseButtons`，无需权限、无需全局监听 |
+| 隐藏指针 | 对每个活动显示器调用 `CGDisplayHideCursor` 并计数，每 0.75s 重申一次；恢复时按次数配平 `CGDisplayShowCursor` |
+| 跟随手感 | 目标锚点 = 指针 − follow 偏移；临界阻尼弹簧 `k=240, c=22` + 速度上限，快速甩鼠标时宠物先落后再追上 |
+| 渲染解耦 | `CatBrain` 只产出 `CatPose` + 粒子 + 事件；`VectorCatRenderer`（矢量猫）与 `SpriteRenderer`（素材包选帧）实现同一个 `PetRenderer` 协议，可互换 |
+| 素材包选帧 | `pose` 的 `swat / roll / dragging / gait / nap / walkPhase / facing` 直接映射到动画与帧号；`mirror` 在绘制时围绕热点水平翻转 |
+
+## 已知限制
+
+- 仅 macOS（Apple Silicon，macOS 13+）；未做 Windows / Linux 版
+- 内置矢量猫是 2D 原创萌猫（参考站为 3D 渲染）
+- 素材包声音用 `NSSound` 播放常见格式（wav/aiff/mp3 等），仅支持 `click`、`roll` 两个事件
+- 全屏独占应用或 DRM 受保护内容上，系统可能不允许覆盖层显示
+- 若菜单栏图标被刘海挤掉，可 `pkill -TERM MeowCursor` 退出（会先恢复系统指针）

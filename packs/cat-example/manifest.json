@@ -1,0 +1,78 @@
+{
+  "animations" : {
+    "click" : {
+      "fps" : 11,
+      "frames" : [
+        "click\/00.png",
+        "click\/01.png",
+        "click\/02.png",
+        "click\/03.png",
+        "click\/04.png"
+      ],
+      "loop" : false
+    },
+    "idle" : {
+      "fps" : 4,
+      "frames" : [
+        "idle\/00.png",
+        "idle\/01.png",
+        "idle\/02.png",
+        "idle\/03.png"
+      ],
+      "loop" : true
+    },
+    "nap" : {
+      "fps" : 2,
+      "frames" : [
+        "nap\/00.png",
+        "nap\/01.png"
+      ],
+      "loop" : true
+    },
+    "roll" : {
+      "fps" : 9,
+      "frames" : [
+        "roll\/00.png",
+        "roll\/01.png",
+        "roll\/02.png",
+        "roll\/03.png",
+        "roll\/04.png"
+      ],
+      "loop" : false
+    },
+    "walk" : {
+      "fps" : 12,
+      "frames" : [
+        "walk\/00.png",
+        "walk\/01.png",
+        "walk\/02.png",
+        "walk\/03.png",
+        "walk\/04.png",
+        "walk\/05.png",
+        "walk\/06.png",
+        "walk\/07.png"
+      ],
+      "loop" : true
+    }
+  },
+  "canvas" : {
+    "height" : 200,
+    "width" : 240
+  },
+  "follow" : {
+    "x" : 12,
+    "y" : 1
+  },
+  "hotspot" : {
+    "x" : 120,
+    "y" : 172
+  },
+  "mirror" : true,
+  "name" : "墨黑小猫 · 内置矢量烘焙示例",
+  "particles" : false,
+  "scale" : 1,
+  "sounds" : {
+
+  },
+  "version" : 1
+}

@@ -1,0 +1,4 @@
+build/
+.DS_Store
+packs/.tmp-*/
+*.meowpack.zip
