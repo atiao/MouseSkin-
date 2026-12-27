@@ -33,9 +33,27 @@ const MIME = {
 };
 
 function json(res, code, obj) {
-  const body = JSON.stringify(obj);
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
-  res.end(body);
+  if (!res || res.headersSent || res.writableEnded || res.destroyed) return;
+  try {
+    const body = JSON.stringify(obj);
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-store' });
+    res.end(body);
+  } catch { /* 客户端已断开或响应已发出，忽略 */ }
+}
+
+function runMatteBin(args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(APP_BIN, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '', stderr = '';
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL'); } catch {}
+      reject(new Error('人像 AI 抠图超时（120s）'));
+    }, 120000);
+    child.stdout.on('data', d => { stdout += d.toString(); });
+    child.stderr.on('data', d => { stderr += d.toString(); });
+    child.on('error', err => { clearTimeout(timer); reject(err); });
+    child.on('close', code => { clearTimeout(timer); resolve({ status: code, stdout, stderr }); });
+  });
 }
 
 function safeSlug(s) {
@@ -221,7 +239,7 @@ async function handleMatte(req, res) {
       }
       await fsp.writeFile(path.join(tmp, `frame_${String(i).padStart(3, '0')}.png`), dec.buf);
     }
-    const r = spawnSync(APP_BIN, ['--matte-dir', tmp, '--feather', String(feather)], { encoding: 'utf8', timeout: 180000 });
+    const r = await runMatteBin(['--matte-dir', tmp, '--feather', String(feather)]);
     let report = {};
     try {
       const line = (r.stdout || '').split('\n').find(l => l.trim().startsWith('{'));
@@ -301,14 +319,19 @@ async function serveFile(res, filePath) {
     if (!st.isFile()) throw new Error('not file');
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Length': st.size, 'Cache-Control': 'no-store' });
-    fs.createReadStream(filePath).pipe(res);
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', () => { if (!res.headersSent) { res.writeHead(404); res.end('Not Found'); } else { res.destroy(); } });
+    stream.pipe(res);
   } catch {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-    res.end('Not Found');
+    if (!res.headersSent && !res.writableEnded) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      res.end('Not Found');
+    }
   }
 }
 
 const server = http.createServer(async (req, res) => {
+  res.on('error', () => { /* 客户端中断连接，不影响服务进程 */ });
   try {
     const url = new URL(req.url, `http://${req.headers.host || '127.0.0.1'}`);
     let pathname = decodeURIComponent(url.pathname);
@@ -346,6 +369,10 @@ const server = http.createServer(async (req, res) => {
   } catch (e) {
     json(res, 500, { ok: false, error: e.message });
   }
+});
+
+server.on('clientError', (e, socket) => {
+  if (socket.writable) socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
 });
 
 server.on('error', (e) => {
