@@ -691,31 +691,10 @@ code{font-family:var(--mono)}
 <div class="tab-panel" id="panelStatic" data-panel="static" hidden>
 <main class="layout">
   <section class="col-main">
-    <!-- 1 单帧图片素材 -->
-    <div class="card">
-      <div class="sec-head"><span class="sec-num">1</span><h2>单帧图片素材</h2><span class="sec-sub">一张图片，恒定指针</span></div>
-      <div class="dropzone sz-drop" id="staticDropzone" tabindex="0" role="button" aria-label="上传静态鼠标皮肤图片">
-        <div class="dz-hint">
-          <span class="dz-plus">+</span>
-          <span>点击选择，或把图片拖到这里</span>
-          <small>支持 PNG / JPG / WebP / GIF · 也可 ⌘V 粘贴或截屏取图</small>
-        </div>
-        <div class="thumbs" id="staticThumbWrap"></div>
-      </div>
-      <div class="sz-tools">
-        <button type="button" class="btn light sm" id="staticScreenGrab">截屏取图（自动缩放）</button>
-        <button type="button" class="btn light sm" id="staticMatteToggle">智能抠图（去背景）</button>
-        <button type="button" class="btn-ghost sm" id="staticClearBtn" disabled>清空图片</button>
-      </div>
-      <div class="dz-msg" id="staticMsg"></div>
-      <input type="file" id="staticFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" hidden>
-      <p class="hintline">上传 / 截屏 / ⌘V 粘贴后，都会自动等比缩放到下方「指针尺寸」（默认最长边 64pt，输出 4x 高清帧图），不使用原图尺寸；GIF 取首帧转为 PNG。预览用高分辨率源绘制，抠图也在高清原图上运算后再缩回，保证清晰与精度。</p>
-    </div>
-
-    <!-- 1.5 鼠标指针图鉴 · 按状态上传静态图片 -->
+    <!-- 1 鼠标指针图鉴 · 按状态上传静态图片 -->
     <div class="card" id="staticAtlasCard">
-      <div class="sec-head"><span class="sec-num">1.5</span><h2>鼠标指针图鉴 · 按状态上传图片</h2><span class="sec-sub" id="staticAtlasSummary">不同状态可上传不同图片</span></div>
-      <p class="hintline">点选图鉴中的任一指针状态，为它上传专属图片（自动缩放到合理指针尺寸）；生成时会按「对应动画键」写入动画槽位，并附带完整的按状态图集。</p>
+      <div class="sec-head"><span class="sec-num">1</span><h2>鼠标指针图鉴 · 按状态上传图片</h2><span class="sec-sub" id="staticAtlasSummary">不同状态可上传不同图片</span></div>
+      <p class="hintline">点选图鉴中的任一指针状态，为它上传专属图片（自动缩放到合理指针尺寸）；每个状态独立存图，生成时写入 <code>states/&lt;状态id&gt;/</code> 并记录在 <code>manifest.atlasStates</code>。</p>
       <div id="staticAtlasPicker"></div>
       <div class="ase-box" id="staticAtlasEditor" hidden>
         <div class="ase-head">
@@ -805,18 +784,18 @@ code{font-family:var(--mono)}
       </div>
     </div>
 
-    <p class="foot-note">静态产物：<code>packs/&lt;slug&gt;/manifest.json</code> + <code>idle/00.png</code></p>
+    <p class="foot-note">静态产物：<code>packs/&lt;slug&gt;/manifest.json</code> + <code>states/&lt;状态id&gt;/00.png</code> + <code>idle/00.png</code>（固定指针）</p>
   </section>
 
   <aside class="col-side">
     <!-- 实时静态预览 -->
     <div class="card">
-      <div class="preview-title"><span>实时静态预览</span><span class="live-pill">LIVE</span><span class="sec-sub">单帧</span></div>
+      <div class="preview-title"><span>实时静态预览</span><span class="live-pill">LIVE</span><span class="sec-sub" id="staticStageSub">当前选中状态</span></div>
       <div class="stage-wrap" id="staticStageWrap">
         <canvas id="staticStageCanvas"></canvas>
         <div class="stage-empty" id="staticStageEmpty">
           <span>还没有上传图片</span>
-          <small>上传一张图片或按 ⌘V 粘贴截图，这里会实时显示指针效果</small>
+          <small>在左侧图鉴中点选状态并上传图片，这里会实时显示指针效果</small>
         </div>
       </div>
       <div class="stage-bar"><span class="caption" id="staticStageCaption">等待素材…</span></div>
@@ -826,8 +805,8 @@ code{font-family:var(--mono)}
         <span><i class="hot-dot"></i>准星 = 热点 hotspot</span>
       </div>
       <div class="pv-tools">
-        <div class="pv-panel" id="staticMattePanel" hidden>
-          <div class="pv-panel-head"><b>智能抠图（去背景）</b><span class="pv-mode" id="staticMatteModeBadge">Vision AI</span><button type="button" class="btn-ghost sm" id="staticMatteUndo" disabled>撤销上次</button></div>
+        <div class="pv-panel" id="staticMattePanel">
+          <div class="pv-panel-head"><b>智能抠图（当前状态）</b><span class="pv-mode" id="staticMatteModeBadge">Vision AI</span><button type="button" class="btn-ghost sm" id="staticMatteUndo" disabled>撤销上次</button></div>
           <p class="pv-tip" id="staticMatteTip">默认使用 macOS Vision 本地人像语义分割；未检测到人物时自动回退颜色键控。</p>
           <div class="pv-opts">
             <label class="pv-range"><span>边缘羽化 <b id="staticMatteFeatherVal">1</b> px</span><input type="range" id="staticMatteFeather" min="0" max="6" step="1" value="1"></label>
@@ -842,7 +821,7 @@ code{font-family:var(--mono)}
             <button type="button" class="tool-btn" id="staticMatteCompare" style="flex:none">原图对比</button>
           </div>
         </div>
-        <div class="pv-status" id="staticPvStatus">按 ⌘⇧4 截图后 ⌘V 直接粘贴，或用「截屏取图」写入单帧</div>
+        <div class="pv-status" id="staticPvStatus">在图鉴中点选状态并上传图片，这里会实时显示指针效果</div>
       </div>
     </div>
 
@@ -1979,7 +1958,7 @@ function renderPacks(packs) {
   packsCount.textContent = dynamicPacks.length ? `共 ${dynamicPacks.length} 个` : '';
   staticPacksCount.textContent = staticPacks.length ? `共 ${staticPacks.length} 个` : '';
   renderPackList(packsList, dynamicPacks, '还没有动态素材包，生成第一个吧。');
-  renderPackList(staticPacksList, staticPacks, '还没有静态素材包，上传一张图片生成吧。');
+  renderPackList(staticPacksList, staticPacks, '还没有静态素材包，在图鉴中为状态上传图片后生成吧。');
 }
 
 /* ============================== 实时预览：抠图 / 截图 ============================== */
@@ -2442,14 +2421,13 @@ document.addEventListener('paste', async e => {
       if (!f) continue;
       e.preventDefault();
       if (activeTab === 'static') {
-        if (bindAtlasStateUI.pasteOverride && bindAtlasStateUI.pasteOverride('static', f)) {
-          setStaticAtlasStatus('已粘贴到当前图鉴状态', 'ok');
+        if (bindAtlasStateUI.pasteOverride && await bindAtlasStateUI.pasteOverride('static', f)) {
+          setStaticPvStatus('已粘贴截图并写入当前图鉴状态', 'ok');
           return;
         }
-        await ingestStaticFiles([f]);
-        setStaticPvStatus('已粘贴截图并设为静态皮肤单帧', 'ok');
+        setStaticPvStatus('请先在上方图鉴中点选一个状态，再按 ⌘V 粘贴图片', 'err');
       } else {
-        if (bindAtlasStateUI.pasteOverride && bindAtlasStateUI.pasteOverride('dynamic', f)) {
+        if (bindAtlasStateUI.pasteOverride && await bindAtlasStateUI.pasteOverride('dynamic', f)) {
           toast('已粘贴到当前图鉴状态', 'ok');
           return;
         }
@@ -2463,7 +2441,7 @@ document.addEventListener('paste', async e => {
 
 /* ============================== 顶层 Tab 分类 ============================== */
 const TAB_HINTS = {
-  static: '单帧图片 + 图鉴按状态上传，支持抠图与热点校准',
+  static: '图鉴按状态上传图片，支持智能抠图与热点校准',
   dynamic: '多状态帧动画 + 图鉴按状态上传 + 音效',
 };
 function switchTab(name) {
@@ -2494,14 +2472,9 @@ const staticState = {
   sizePreset: 64, maxSide: 64,   // 默认最长边 64pt（输出 4x=256px），绝不使用原图尺寸
   canvas: { width: 64, height: 64 }, canvasTouched: false,
   hotspot: { x: 32, y: 32 }, scale: 1, mirror: true, particles: false,
-  follow: { x: 0, y: 0 }, frame: null, matteCompare: false, saving: false,
+  follow: { x: 0, y: 0 }, matteCompare: false, saving: false,
 };
-const staticMatteUndoStack = [];
 const $s = id => document.getElementById(id);
-const staticDropzone = $s('staticDropzone');
-const staticThumbWrap = $s('staticThumbWrap');
-const staticFileInput = $s('staticFileInput');
-const staticMsgEl = $s('staticMsg');
 const staticStageWrap = $s('staticStageWrap');
 const staticStageCanvas = $s('staticStageCanvas');
 const staticStageEmpty = $s('staticStageEmpty');
@@ -2518,13 +2491,21 @@ const STATIC_RESULT_UI = {
   zipLink: $s('staticZipLink'), cmdRow: $s('staticCmdRow'),
 };
 
-function setStaticMsg(text, kind) {
-  staticMsgEl.textContent = text || '';
-  staticMsgEl.className = 'dz-msg' + (kind ? ' ' + kind : '');
-}
 function setStaticPvStatus(text, kind) {
   staticPvStatus.textContent = text || '';
   staticPvStatus.className = 'pv-status' + (kind ? ' ' + kind : '');
+}
+/* 静态皮肤统一从「按状态图鉴」取图：当前选中状态即预览/抠图对象 */
+function staticSelectedEntry() {
+  const e = staticAtlas.entries[staticAtlas.selectedId];
+  return e && e.frame ? e : null;
+}
+function staticPreviewFrame() {
+  const e = staticSelectedEntry();
+  return e ? e.frame : null;
+}
+function staticAtlasSize() {
+  return Object.values(staticAtlas.entries).filter(e => e && e.frame).length;
 }
 function syncStaticCanvasInputs() {
   $s('s-cw').value = fmtNum(staticState.canvas.width);
@@ -2569,51 +2550,6 @@ function autoCanvasFromStaticFrame(fr) {
   staticState.hotspot.y = Math.round(ch / 2);
   syncStaticCanvasInputs();
 }
-function renderStaticThumb() {
-  staticThumbWrap.innerHTML = '';
-  const fr = staticState.frame;
-  staticDropzone.classList.toggle('has-frames', !!fr);
-  $s('staticClearBtn').disabled = !fr;
-  if (!fr) return;
-  const t = document.createElement('div');
-  t.className = 'thumb';
-  t.title = `${fr.name} · ${fr.w}×${fr.h}`;
-  const thumbSrc = fr.hiMattedDataURL || fr.hiDataURL || fr.dataURL;
-  t.innerHTML = `<img src="${thumbSrc}" alt="" draggable="false"><span class="idx">1</span><button type="button" class="tbtn del" style="opacity:1" title="移除图片">&#10005;</button>`;
-  t.querySelector('.tbtn.del').addEventListener('click', e => { e.stopPropagation(); clearStaticFrame(); });
-  staticThumbWrap.appendChild(t);
-}
-async function ingestStaticFiles(fileList) {
-  const files = Array.from(fileList || []);
-  if (!files.length) return;
-  const imgs = files.filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
-  if (!imgs.length) { setStaticMsg('这些文件不是图片，请选择 PNG / JPG / WebP / GIF 图片', 'err'); return; }
-  let raw, rec;
-  try {
-    raw = await fileToFrame(imgs[0]);
-    rec = await normalizeStaticRecord(raw, staticState.maxSide);
-  }
-  catch (e) { setStaticMsg('无法解码图片：' + e.message, 'err'); return; }
-  staticState.frame = rec;
-  staticMatteUndoStack.length = 0;
-  staticState.matteCompare = false;
-  if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
-  setStaticMsg(`已载入「${rec.name}」 · 原图 ${raw.w}×${raw.h} → 指针 ${rec.w}×${rec.h}（画布 ${rec.canvas.width}×${rec.canvas.height}pt）${imgs.length > 1 ? ' · 只取第一张' : ''}`, 'ok');
-  setStaticPvStatus('已自动缩放到合理指针尺寸，可调热点、智能抠图或截屏取图', 'ok');
-  renderStaticThumb();
-  refreshStatic();
-  drawStaticPreview();
-}
-function clearStaticFrame() {
-  staticState.frame = null;
-  staticState.matteCompare = false;
-  staticMatteUndoStack.length = 0;
-  setStaticMsg('');
-  setStaticPvStatus('已清空图片，可重新上传或粘贴');
-  renderStaticThumb();
-  refreshStatic();
-  drawStaticPreview();
-}
 function staticValidate() {
   const errs = [];
   const slug = String(staticState.slug || '').trim();
@@ -2623,23 +2559,24 @@ function staticValidate() {
   if (!Number.isFinite(cw) || !Number.isFinite(ch) || cw < 32 || cw > 2048 || ch < 32 || ch > 2048) errs.push('画布宽高需在 32 ~ 2048 之间');
   const sc = Number(staticState.scale);
   if (!Number.isFinite(sc) || sc < 0.2 || sc > 4) errs.push('体型系数 scale 需在 0.2 ~ 4 之间');
-  const atlasCount = Object.values(staticAtlas.entries).filter(e => e && e.frame).length;
-  if (!staticState.frame && atlasCount === 0) errs.push('请先上传一张图片作为静态鼠标皮肤，或在下方图鉴中为至少一个状态上传图片');
+  if (staticAtlasSize() === 0) errs.push('请先在上方图鉴中点选状态并上传图片（至少 1 个状态）');
   return errs;
 }
 function refreshStatic() {
-  staticSaveSum.textContent = `将生成：packs/${staticState.slug || '…'}/ · 1 帧 · 静态皮肤`;
+  const n = staticAtlasSize();
+  staticSaveSum.textContent = `将生成：packs/${staticState.slug || '…'}/ · 静态皮肤 · ${n} 个状态图片`;
   const errs = staticValidate();
   if (errs.length) {
     staticIssues.className = 'issues bad';
     staticIssues.innerHTML = `<b>还不能生成，请先处理：</b><ul>${errs.slice(0, 5).map(e => `<li>${esc(e)}</li>`).join('')}${errs.length > 5 ? `<li>… 共 ${errs.length} 项</li>` : ''}</ul>`;
   } else {
     staticIssues.className = 'issues ok';
-    staticIssues.innerHTML = '校验通过，可以生成静态鼠标皮肤';
+    staticIssues.innerHTML = `校验通过，可以生成静态鼠标皮肤（${n} 个状态图片）`;
   }
   staticSaveBtn.disabled = !!staticState.saving || errs.length > 0;
-  $s('staticMatteApply').disabled = !staticState.frame;
-  $s('staticMatteUndo').disabled = staticMatteUndoStack.length === 0;
+  const sel = staticSelectedEntry();
+  $s('staticMatteApply').disabled = !sel;
+  $s('staticMatteUndo').disabled = !(sel && sel.undoStack && sel.undoStack.length);
   const cmp = $s('staticMatteCompare');
   cmp.classList.toggle('active', staticState.matteCompare);
   cmp.textContent = staticState.matteCompare ? '查看抠图' : '原图对比';
@@ -2658,10 +2595,11 @@ function drawStaticPreview() {
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
   drawChecker(ctx, 0, 0, W, H, 20);
-  const fr = staticState.frame;
+  const fr = staticPreviewFrame();
   staticStageEmpty.hidden = !!fr;
   if (!fr) {
-    staticStageCaption.textContent = '等待素材…';
+    const selItem = ATLAS_BY_ID[staticAtlas.selectedId];
+    staticStageCaption.textContent = selItem ? `「${selItem.zh}」还没有图片…` : '等待素材…';
     staticStageStats.innerHTML = '';
     return;
   }
@@ -2702,7 +2640,8 @@ function drawStaticPreview() {
   ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke();
   ctx.lineWidth = 2; ctx.strokeStyle = '#f490b8'; ctx.stroke();
   ctx.restore();
-  staticStageCaption.textContent = `静态单帧 · ${fmtNum(cw)}×${fmtNum(ch)} · 恒定指针`;
+  const selItem = ATLAS_BY_ID[staticAtlas.selectedId];
+  staticStageCaption.textContent = `静态指针 · ${selItem ? selItem.zh + ' ' : ''}${fmtNum(cw)}×${fmtNum(ch)} · 恒定指针`;
   staticStageStats.innerHTML = `<span>画布 <code>${fmtNum(cw)} × ${fmtNum(ch)}</code></span><span>热点 <code>(${fmtNum(staticState.hotspot.x)}, ${fmtNum(staticState.hotspot.y)})</code></span><span>体型 <code>${fmtNum(staticState.scale)}</code></span>`;
 }
 function syncStaticMatteModeUI() {
@@ -2716,20 +2655,27 @@ function syncStaticMatteModeUI() {
     : '使用 macOS Vision 本地人像语义分割，未检测到人物时自动回退颜色键控；支持原图对比与撤销。';
 }
 async function applyStaticMatte() {
-  const fr = staticState.frame;
-  if (!fr) { setStaticPvStatus('请先上传一张图片', 'err'); return; }
+  const entry = staticSelectedEntry();
+  if (!entry) {
+    setStaticPvStatus('请先在图鉴中点选一个状态并上传图片', 'err');
+    setStaticAtlasStatus('请先为该状态上传图片', 'err');
+    return;
+  }
+  const fr = entry.frame;
+  const selItem = ATLAS_BY_ID[staticAtlas.selectedId];
+  const zh = (selItem && selItem.zh) || staticAtlas.selectedId;
   const opts = {
     tolerance: Number($s('staticMatteTol').value) || 38,
     feather: Number($s('staticMatteFeather').value) || 0,
     protect: $s('staticMatteProtect').checked,
     useVision: matteVisionAvailable && !$s('staticMatteColorMode').checked,
   };
-  const undo = {
+  entry.undoStack = entry.undoStack || [];
+  entry.undoStack.push({
     dataURL: fr.dataURL, img: fr.img, origImg: fr.origImg, origDataURL: fr.origDataURL,
     hiMattedDataURL: fr.hiMattedDataURL, hiMattedImg: fr.hiMattedImg,
-  };
-  staticMatteUndoStack.push(undo);
-  if (staticMatteUndoStack.length > 5) staticMatteUndoStack.shift();
+  });
+  if (entry.undoStack.length > 5) entry.undoStack.shift();
   if (!fr.origImg) { fr.origImg = fr.img; fr.origDataURL = fr.dataURL; }
   const hiDataURL = fr.hiDataURL || fr.dataURL;
   const hiImg = fr.hiImg || fr.img;
@@ -2738,6 +2684,7 @@ async function applyStaticMatte() {
   if (opts.useVision) {
     try {
       setStaticPvStatus('正在用本地 Vision 人像 AI 抠图…');
+      setStaticAtlasStatus('正在用本地 Vision 人像 AI 抠图…');
       const res = await fetch('/api/matte', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ images: [hiDataURL], feather: opts.feather }),
@@ -2767,36 +2714,29 @@ async function applyStaticMatte() {
     setStaticPvStatus('缩放抠图结果失败：' + e.message, 'err');
     refreshStatic(); return;
   }
-  renderStaticThumb();
+  renderStaticAtlasPreview();
   refreshStatic();
   drawStaticPreview();
   const warn = visionError ? `（Vision 不可用，已回退颜色模式：${visionError.slice(0, 60)}）` : '';
-  setStaticPvStatus(`已抠图完成并缩放到 ${fr.w}×${fr.h}，可点「原图对比」或「撤销上次」${warn}`, 'ok');
+  const msg = `已为「${zh}」抠图完成并缩放到 ${fr.w}×${fr.h}，可点「原图对比」或「撤销上次」${warn}`;
+  setStaticPvStatus(msg, 'ok');
+  setStaticAtlasStatus(msg, 'ok');
 }
 function undoStaticMatte() {
-  const u = staticMatteUndoStack.pop();
-  const fr = staticState.frame;
-  if (!u || !fr) { refreshStatic(); return; }
+  const entry = staticSelectedEntry();
+  if (!entry || !entry.undoStack || !entry.undoStack.length) { refreshStatic(); return; }
+  const u = entry.undoStack.pop();
+  const fr = entry.frame;
   fr.dataURL = u.dataURL; fr.img = u.img; fr.origImg = u.origImg; fr.origDataURL = u.origDataURL;
   fr.hiMattedDataURL = u.hiMattedDataURL; fr.hiMattedImg = u.hiMattedImg;
   staticState.matteCompare = false;
-  renderStaticThumb();
+  const selItem = ATLAS_BY_ID[staticAtlas.selectedId];
+  const zh = (selItem && selItem.zh) || staticAtlas.selectedId;
+  renderStaticAtlasPreview();
   refreshStatic();
   drawStaticPreview();
-  setStaticPvStatus('已撤销上次抠图，恢复原图', 'ok');
-}
-async function staticScreenGrab() {
-  const raw = await captureScreen(setStaticPvStatus);
-  if (!raw) return;
-  const rec = await normalizeStaticRecord(raw, staticState.maxSide);
-  staticState.frame = rec;
-  staticMatteUndoStack.length = 0;
-  staticState.matteCompare = false;
-  if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
-  renderStaticThumb();
-  refreshStatic();
-  drawStaticPreview();
-  setStaticPvStatus(`已截取屏幕并缩放到 ${rec.w}×${rec.h}（画布 ${rec.canvas.width}×${rec.canvas.height}pt）`, 'ok');
+  setStaticPvStatus(`已撤销「${zh}」上次抠图，恢复原图`, 'ok');
+  setStaticAtlasStatus('已撤销上次抠图，恢复原图', 'ok');
 }
 async function handleStaticSave() {
   const errs = staticValidate();
@@ -2809,13 +2749,9 @@ async function handleStaticSave() {
   const ch = Math.round(clamp(Number(staticState.canvas.height) || 200, 32, 2048));
   const animations = {};
   const atlasStates = buildAtlasStatesPayload(staticAtlas.entries, true);
-  const atlasEntries = Object.entries(staticAtlas.entries).filter(([, e]) => e.frame);
-  if (atlasEntries.length) {
-    for (const [, e] of atlasEntries) {
-      animations[e.animKey] = { frames: [e.frame.dataURL], fps: 1, loop: true };
-    }
-  } else {
-    animations.idle = { frames: [staticState.frame.dataURL], fps: 1, loop: true };
+  for (const [, e] of Object.entries(staticAtlas.entries)) {
+    if (!e || !e.frame) continue;
+    animations[e.animKey] = { frames: [e.frame.dataURL], fps: 1, loop: true };
   }
   const payload = {
     skinType: 'static',
@@ -2912,20 +2848,24 @@ function bindStatic() {
     staticState.sizePreset = size;
     staticState.maxSide = size;
     [...$s('staticSizePresets').querySelectorAll('.sz-pill')].forEach(p => p.classList.toggle('active', p === btn));
-    const fr = staticState.frame;
-    if (fr && fr.hiImg) {
-      const raw = {
-        name: fr.name, dataURL: fr.hiDataURL, img: fr.hiImg,
-        w: fr.hiImg.naturalWidth, h: fr.hiImg.naturalHeight,
-      };
-      normalizeStaticRecord(raw, size).then(rec => {
-        staticState.frame = rec;
-        staticMatteUndoStack.length = 0;
-        staticState.matteCompare = false;
+    // 按新尺寸重新缩放全部已上传的图鉴状态图片（从高分辨率源重采样，抠图需重新执行）
+    const entries = Object.entries(staticAtlas.entries).filter(([, e]) => e && e.frame && (e.frame.hiImg || e.frame.img));
+    if (entries.length) {
+      Promise.all(entries.map(([, e]) => {
+        const fr = e.frame;
+        const srcImg = fr.hiImg || fr.img;
+        const raw = { name: fr.name, dataURL: fr.hiDataURL || fr.dataURL, img: srcImg, w: srcImg.naturalWidth, h: srcImg.naturalHeight };
+        return normalizeStaticRecord(raw, size).then(rec => { e.frame = rec; e.undoStack = []; });
+      })).then(() => {
         staticState.canvasTouched = false;
-        autoCanvasFromStaticFrame(rec);
-        renderStaticThumb(); refreshStatic(); drawStaticPreview();
-        setStaticPvStatus(`已按 ${size}pt 重新缩放（${rec.w}×${rec.h}px，画布 ${rec.canvas.width}×${rec.canvas.height}pt）；如需去背景请重新点「智能抠图」`, 'ok');
+        staticState.matteCompare = false;
+        const sel = staticSelectedEntry();
+        if (sel) autoCanvasFromStaticFrame(sel.frame);
+        renderStaticAtlasPicker();
+        renderStaticAtlasPreview();
+        refreshStatic();
+        drawStaticPreview();
+        setStaticPvStatus(`已按 ${size}pt 重新缩放 ${entries.length} 个状态图片（4x 高清）；如需去背景请重新点「智能抠图」`, 'ok');
       }).catch(err => setStaticPvStatus('重新缩放失败：' + err.message, 'err'));
     } else {
       setStaticPvStatus(`指针尺寸已设为 ${size}pt，上传或截屏时自动按此尺寸缩放`);
@@ -2948,43 +2888,6 @@ function bindStatic() {
     setStaticPvStatus(`热点已设为 ${btn.textContent.trim()} (${p[0]}, ${p[1]})`, 'ok');
   });
 
-  staticDropzone.addEventListener('click', () => staticFileInput.click());
-  staticDropzone.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' && e.key !== ' ') return;
-    if (e.target !== staticDropzone) return;
-    e.preventDefault();
-    staticFileInput.click();
-  });
-  staticFileInput.addEventListener('change', () => {
-    const files = Array.from(staticFileInput.files || []);
-    staticFileInput.value = '';
-    ingestStaticFiles(files);
-  });
-  staticDropzone.addEventListener('dragover', e => {
-    if (!(e.dataTransfer && (e.dataTransfer.types || []).includes('Files'))) return;
-    e.preventDefault();
-    staticDropzone.classList.add('dragover');
-  });
-  staticDropzone.addEventListener('dragleave', e => {
-    if (!staticDropzone.contains(e.relatedTarget)) staticDropzone.classList.remove('dragover');
-  });
-  staticDropzone.addEventListener('drop', e => {
-    const files = e.dataTransfer && e.dataTransfer.files;
-    if (!files || !files.length) return;
-    e.preventDefault();
-    staticDropzone.classList.remove('dragover');
-    ingestStaticFiles(files);
-  });
-
-  $s('staticClearBtn').addEventListener('click', clearStaticFrame);
-  $s('staticScreenGrab').addEventListener('click', staticScreenGrab);
-  $s('staticSaveBtn').addEventListener('click', handleStaticSave);
-  $s('staticMatteToggle').addEventListener('click', () => {
-    const panel = $s('staticMattePanel');
-    panel.hidden = !panel.hidden;
-    $s('staticMatteToggle').classList.toggle('active', !panel.hidden);
-    setStaticPvStatus(!panel.hidden ? '调好羽化后点「开始抠图」，支持原图对比与撤销' : '按 ⌘⇧4 截图后 ⌘V 直接粘贴，或用「截屏取图」写入单帧');
-  });
   $s('staticMatteColorMode').addEventListener('change', syncStaticMatteModeUI);
   $s('staticMatteTol').addEventListener('input', e => { $s('staticMatteTolVal').textContent = e.target.value; });
   $s('staticMatteFeather').addEventListener('input', e => { $s('staticMatteFeatherVal').textContent = e.target.value; });
@@ -2997,6 +2900,7 @@ function bindStatic() {
     setStaticPvStatus(staticState.matteCompare ? '正在显示抠图前的原图（再点切回）' : '正在显示抠图结果');
   });
 
+  $s('staticSaveBtn').addEventListener('click', handleStaticSave);
   $s('s-name').value = staticState.name;
   $s('s-slug').value = staticState.slug;
   $s('s-scale').value = fmtNum(staticState.scale);
@@ -3005,7 +2909,6 @@ function bindStatic() {
   $s('s-mirror').checked = staticState.mirror;
   $s('s-particles').checked = staticState.particles;
   syncStaticCanvasInputs();
-  renderStaticThumb();
   syncStaticMatteModeUI();
   refreshStatic();
 }
@@ -3057,12 +2960,18 @@ function renderStaticAtlasPreview() {
 }
 function selectStaticAtlasState(item) {
   staticAtlas.selectedId = item.id;
+  staticAtlasPasteMode = true;
   const e = staticAtlas.entries[item.id];
+  staticState.matteCompare = false;
   $('#staticAtlasEditor').hidden = false;
   $('#staticAtlasTitle').textContent = `${item.no} · ${item.zh}  (${item.en})`;
   fillAnimKeySelect($('#staticAtlasAnimKey'), (e && e.animKey) || item.animKey);
   renderStaticAtlasPreview();
   renderStaticAtlasPicker();
+  refreshStatic();
+  drawStaticPreview();
+  const sub = $('#staticStageSub');
+  if (sub) sub.textContent = `${item.no} · ${item.zh}`;
 }
 async function ingestStaticAtlasFiles(fileList) {
   const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
@@ -3076,49 +2985,21 @@ async function ingestStaticAtlasFiles(fileList) {
     name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
     animKey: (old && old.animKey) || defaultAnimKeyOf(id),
     frame: rec,
+    undoStack: [],
   };
+  staticState.matteCompare = false;
+  if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
   renderStaticAtlasPreview();
   renderStaticAtlasPicker();
-  setStaticAtlasStatus(`已为「${(ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id}」上传图片：原图 ${raw.w}×${raw.h} → ${rec.w}×${rec.h}`, 'ok');
+  refreshStatic();
+  drawStaticPreview();
+  const zh = (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id;
+  const msg = `已为「${zh}」上传图片：原图 ${raw.w}×${raw.h} → ${rec.w}×${rec.h}`;
+  setStaticAtlasStatus(msg, 'ok');
+  setStaticPvStatus(msg, 'ok');
 }
 async function applyStaticAtlasMatte() {
-  const id = staticAtlas.selectedId;
-  const e = staticAtlas.entries[id];
-  if (!e || !e.frame) { setStaticAtlasStatus('请先为该状态上传图片', 'err'); return; }
-  const fr = e.frame;
-  const opts = {
-    tolerance: Number($s('staticMatteTol').value) || 38,
-    feather: Number($s('staticMatteFeather').value) || 0,
-    protect: $s('staticMatteProtect').checked,
-    useVision: matteVisionAvailable && !$s('staticMatteColorMode').checked,
-  };
-  setStaticAtlasStatus('正在抠图…');
-  let resultHi = null, errText = '';
-  if (opts.useVision) {
-    try {
-      const res = await fetch('/api/matte', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ images: [fr.hiDataURL || fr.dataURL], feather: opts.feather }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      const skip = Array.isArray(data.skippedIndices) ? data.skippedIndices : [];
-      if (!skip.includes(0) && data.images && data.images[0]) resultHi = data.images[0];
-    } catch (err) { errText = err.message; }
-  }
-  if (!resultHi) {
-    try { resultHi = matteImageData(fr.hiImg || fr.img, opts); }
-    catch (err) { setStaticAtlasStatus('抠图失败：' + err.message, 'err'); return; }
-  }
-  try {
-    const hiImg = await loadImage(resultHi);
-    const norm = await normalizeStaticRecord({ dataURL: resultHi, img: hiImg, w: hiImg.naturalWidth, h: hiImg.naturalHeight }, staticState.maxSide);
-    fr.hiMattedDataURL = resultHi;
-    fr.hiMattedImg = hiImg;
-    fr.dataURL = norm.dataURL; fr.img = norm.img; fr.w = norm.w; fr.h = norm.h;
-    renderStaticAtlasPreview();
-    setStaticAtlasStatus(`已抠图并缩放到 ${fr.w}×${fr.h}${errText ? ' · Vision 不可用，已回退颜色模式' : ''}`, 'ok');
-  } catch (err) { setStaticAtlasStatus('处理抠图结果失败：' + err.message, 'err'); }
+  return applyStaticMatte();
 }
 async function staticAtlasScreenGrab() {
   const raw = await captureScreen(setStaticAtlasStatus);
@@ -3130,10 +3011,17 @@ async function staticAtlasScreenGrab() {
     name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
     animKey: (old && old.animKey) || defaultAnimKeyOf(id),
     frame: rec,
+    undoStack: [],
   };
+  staticState.matteCompare = false;
+  if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
   renderStaticAtlasPreview();
   renderStaticAtlasPicker();
-  setStaticAtlasStatus(`已截屏并设为「${(ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id}」的图片`, 'ok');
+  refreshStatic();
+  drawStaticPreview();
+  const zh = (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id;
+  setStaticAtlasStatus(`已截屏并设为「${zh}」的图片`, 'ok');
+  setStaticPvStatus(`已截屏并写入「${zh}」：${rec.w}×${rec.h}`, 'ok');
 }
 
 function renderDynamicAtlasPicker() {
@@ -3222,6 +3110,7 @@ function bindAtlasStateUI() {
       name: (ATLAS_BY_ID[staticAtlas.selectedId] && ATLAS_BY_ID[staticAtlas.selectedId].zh) || staticAtlas.selectedId,
       animKey: e.target.value,
       frame: old ? old.frame : null,
+      undoStack: old && old.undoStack ? old.undoStack : [],
     };
     renderStaticAtlasPreview(); renderStaticAtlasPicker();
   });
@@ -3229,10 +3118,12 @@ function bindAtlasStateUI() {
   $('#staticAtlasMatte').addEventListener('click', applyStaticAtlasMatte);
   $('#staticAtlasRemove').addEventListener('click', () => {
     delete staticAtlas.entries[staticAtlas.selectedId];
+    staticState.matteCompare = false;
     renderStaticAtlasPreview(); renderStaticAtlasPicker();
+    refreshStatic(); drawStaticPreview();
     setStaticAtlasStatus('已移除该状态的图片');
+    setStaticPvStatus('已移除该状态的图片');
   });
-  staticDropzone.addEventListener('click', () => { staticAtlasPasteMode = false; });
   // 动态 Tab
   const dd = $('#dynamicAtlasDrop'), dfi = $('#dynamicAtlasFileInput');
   dd.addEventListener('click', () => { dynamicAtlasPasteMode = true; dfi.click(); });
@@ -3258,8 +3149,12 @@ function bindAtlasStateUI() {
     delete dynamicAtlas.entries[dynamicAtlas.selectedId];
     renderDynamicAtlasPreview(); renderDynamicAtlasPicker();
   });
-  bindAtlasStateUI.pasteOverride = (tab, file) => {
-    if (tab === 'static' && staticAtlasPasteMode) { ingestStaticAtlasFiles([file]); return true; }
+  bindAtlasStateUI.pasteOverride = async (tab, file) => {
+    if (tab === 'static') {
+      if (!staticAtlasPasteMode) return false;
+      await ingestStaticAtlasFiles([file]);
+      return true;
+    }
     if (tab === 'dynamic' && dynamicAtlasPasteMode) { ingestDynamicAtlasFiles([file]); return true; }
     return false;
   };
