@@ -219,10 +219,20 @@ async function handleSave(req, res) {
       atlasStates: atlasStatesOut,
     };
     await fsp.writeFile(path.join(tmp, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-    await fsp.rm(target, { recursive: true, force: true });
+    // 替换旧素材包：先把旧目录改名为隐藏临时名再清理（清理失败不影响新包），随后把新目录原子改名到位
+    if (fs.existsSync(target)) {
+      const old = path.join(PACKS, `.old-${slug}-${Date.now()}`);
+      try {
+        await fsp.rename(target, old);
+        await cleanupTmp(old);
+      } catch (e) {
+        await cleanupTmp(tmp);
+        return json(res, 500, { ok: false, error: `替换旧素材包失败：${e.message}` });
+      }
+    }
     await fsp.rename(tmp, target);
   } catch (e) {
-    await fsp.rm(tmp, { recursive: true, force: true });
+    await cleanupTmp(tmp);
     return json(res, 500, { ok: false, error: `写入素材包失败：${e.message}` });
   }
 
@@ -294,24 +304,37 @@ async function handleMatte(req, res) {
   } catch (e) {
     json(res, 500, { ok: false, error: `人像 AI 抠图失败：${e.message}` });
   } finally {
-    await fsp.rm(tmp, { recursive: true, force: true });
+    await cleanupTmp(tmp);
   }
+}
+
+// 清理临时产物：删除失败仅告警，绝不让清理异常拖垮服务进程（如外部 safe-delete 守卫拦截）
+async function cleanupTmp(p) {
+  try { await fsp.rm(p, { recursive: true, force: true }); }
+  catch (e) { console.warn(`[workbench] 清理临时路径失败（已忽略）：${p} · ${e.message}`); }
 }
 
 async function handleZip(res, slug) {
   if (!safeSlug(slug)) return json(res, 400, { ok: false, error: 'bad slug' });
   const dir = path.join(PACKS, slug);
   if (!fs.existsSync(path.join(dir, 'manifest.json'))) return json(res, 404, { ok: false, error: '素材包不存在' });
-  const tmpZip = path.join(ROOT, 'build', `.${slug}.${Date.now()}.zip`);
-  await fsp.mkdir(path.dirname(tmpZip), { recursive: true });
-  const r = spawnSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', dir, tmpZip], { encoding: 'utf8' });
-  if (r.status !== 0 || !fs.existsSync(tmpZip)) return json(res, 500, { ok: false, error: '打包失败：' + (r.stderr || '') });
-  const buf = await fsp.readFile(tmpZip);
-  fsp.rm(tmpZip, { force: true });
+  // 直接用系统 zip 输出到 stdout，不在磁盘生成临时 zip，避免删除临时文件（也避免阻塞事件循环）
+  const buf = await new Promise((resolve, reject) => {
+    const p = spawn('/usr/bin/zip', ['-r', '-q', '-', slug], { cwd: PACKS, stdio: ['ignore', 'pipe', 'pipe'] });
+    const chunks = [];
+    let err = '';
+    p.stdout.on('data', c => chunks.push(c));
+    p.stderr.on('data', c => { err += c.toString(); });
+    p.on('error', reject);
+    p.on('close', code => code === 0 ? resolve(Buffer.concat(chunks)) : reject(new Error(err.trim() || `zip 退出码 ${code}`)));
+  }).catch(e => { json(res, 500, { ok: false, error: '打包失败：' + e.message }); return null; });
+  if (!buf) return;
+  if (!buf.length) return json(res, 500, { ok: false, error: '打包失败：zip 输出为空' });
   res.writeHead(200, {
     'Content-Type': 'application/zip',
     'Content-Length': buf.length,
     'Content-Disposition': `attachment; filename="${slug}.meowpack.zip"`,
+    'Cache-Control': 'no-store',
   });
   res.end(buf);
 }
