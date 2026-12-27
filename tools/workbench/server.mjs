@@ -18,8 +18,9 @@ const APP_BIN = path.join(ROOT, 'build', 'MeowCursor');
 const APP_BUNDLE = path.join(ROOT, 'build', 'MeowCursor.app');
 const APP_BUNDLE_BIN = path.join(APP_BUNDLE, 'Contents', 'MacOS', 'MeowCursor');
 
-// 「套到鼠标」：以 `open -n -g build/MeowCursor.app --args --theme <素材包>` 拉起独立实例（LaunchServices 托管，
-// 不随工作台 / 终端关闭而退出），并把当前生效的素材包记录到构建目录状态文件（build/ 不入库）。
+// 「套到鼠标」：由本服务直接 spawn `build/MeowCursor --theme <素材包>`（独立会话、不经过 open / LaunchServices，
+// 避免 ~/Desktop 的 TCC 隐私限制导致素材包读取失败回退成内置矢量猫），并把当前生效的素材包记录到
+// 构建目录状态文件（build/ 不入库）。
 const SKIN_STATE_FILE = path.join(ROOT, 'build', '.meow-skin-state.json');
 
 const args = process.argv.slice(2);
@@ -168,8 +169,8 @@ async function handleApply(req, res) {
   let manifest;
   try { manifest = JSON.parse(await fsp.readFile(path.join(dir, 'manifest.json'), 'utf8')); }
   catch { return json(res, 404, { ok: false, error: `素材包 ${slug} 不存在，请先生成素材包` }); }
-  const hasBundle = fs.existsSync(APP_BUNDLE);
-  if (!hasBundle && !fs.existsSync(APP_BIN)) return json(res, 503, { ok: false, error: '引擎尚未构建（先运行 ./build.sh），无法套用到鼠标' });
+  const bin = fs.existsSync(APP_BIN) ? APP_BIN : (fs.existsSync(APP_BUNDLE_BIN) ? APP_BUNDLE_BIN : null);
+  if (!bin) return json(res, 503, { ok: false, error: '引擎尚未构建（先运行 ./build.sh），无法套用到鼠标' });
   const sound = payload.sound === true && Object.keys(manifest.sounds || {}).length > 0;
   const name = manifest.name || slug;
 
@@ -180,14 +181,13 @@ async function handleApply(req, res) {
     const before = new Set(meowPids());
     const extraArgs = ['--theme', dir];
     if (sound) extraArgs.push('--sound');
-    if (hasBundle) {
-      // open -n -g：新实例、不抢前台焦点；进程由 LaunchServices 托管，不随工作台/终端关闭而退出
-      const r = runCmd('/usr/bin/open', ['-n', '-g', APP_BUNDLE, '--args', ...extraArgs], 10000);
-      if (r.code !== 0) console.warn('[workbench] open 启动返回非零：' + r.out);
-    } else {
-      const child = spawn(APP_BIN, extraArgs, { detached: true, stdio: 'ignore' });
-      child.unref();
-    }
+    // 直接 spawn 引擎二进制，绝不经过 `open` / LaunchServices：
+    // 仓库若在 ~/Desktop 下，LaunchServices 启动的 App 会被 macOS「桌面文件夹」隐私保护拦截，
+    // 读不到 packs/ 的素材包 → 主题加载失败静默回退成内置矢量猫（看起来就是「变成猫猫指针」）；
+    // 由本进程直接 spawn 的子进程继承当前终端的文件访问权限，素材包能正常加载。
+    // detached：独立会话/进程组，stdio 全部忽略，不随工作台服务退出而结束。
+    const child = spawn(bin, extraArgs, { cwd: ROOT, detached: true, stdio: 'ignore', env: process.env });
+    child.unref();
     let pids = [];
     for (let i = 0; i < 30; i++) {
       await sleep(150);

@@ -141,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 dlog("theme loaded: \(pack.name) frames=\(pack.frameCount) sounds=\(pack.soundNames)")
             } catch {
                 NSLog("MeowCursor: 素材包加载失败：\(error)")
+                dlog("theme load FAILED: \(error)")
             }
         }
         // 只有素材包带声音且显式传 --sound 时才会收到事件；内置矢量小猫不注册任何发声回调
