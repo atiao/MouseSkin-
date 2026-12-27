@@ -173,6 +173,66 @@ async function handleSave(req, res) {
   });
 }
 
+async function handleMatte(req, res) {
+  let payload;
+  try {
+    payload = JSON.parse((await readBody(req)).toString('utf8'));
+  } catch (e) {
+    return json(res, 400, { ok: false, error: `请求解析失败：${e.message}` });
+  }
+  const images = Array.isArray(payload.images) ? payload.images : [];
+  if (images.length === 0 || images.length > 60) {
+    return json(res, 400, { ok: false, error: '一次最多处理 60 帧图片' });
+  }
+  if (!fs.existsSync(APP_BIN)) {
+    return json(res, 503, { ok: false, error: '引擎未构建，无法使用人像 AI 抠图；先运行 ./build.sh' });
+  }
+  const feather = Math.min(5, Math.max(0, Number(payload.feather ?? 1.5)));
+  const tmp = path.join(ROOT, 'build', `.matte-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  try {
+    await fsp.mkdir(tmp, { recursive: true });
+    for (let i = 0; i < images.length; i++) {
+      let dec;
+      try { dec = decodeDataURL(images[i]); }
+      catch (e) { return json(res, 400, { ok: false, error: `第 ${i + 1} 帧：${e.message}` }); }
+      if (!/^image\/(png|jpeg|webp)$/.test(dec.mime)) {
+        return json(res, 400, { ok: false, error: `第 ${i + 1} 帧仅支持 png/jpeg/webp` });
+      }
+      await fsp.writeFile(path.join(tmp, `frame_${String(i).padStart(3, '0')}.png`), dec.buf);
+    }
+    const r = spawnSync(APP_BIN, ['--matte-dir', tmp, '--feather', String(feather)], { encoding: 'utf8', timeout: 180000 });
+    let report = {};
+    try {
+      const line = (r.stdout || '').split('\n').find(l => l.trim().startsWith('{'));
+      if (line) report = JSON.parse(line);
+    } catch { /* ignore */ }
+    const out = [];
+    for (let i = 0; i < images.length; i++) {
+      const buf = await fsp.readFile(path.join(tmp, `frame_${String(i).padStart(3, '0')}.png`));
+      out.push(`data:image/png;base64,${buf.toString('base64')}`);
+    }
+    const skippedIndices = (Array.isArray(report.skippedFiles) ? report.skippedFiles : [])
+      .map(n => /^frame_(\d+)\.png$/.exec(n)?.[1])
+      .filter(v => v !== undefined)
+      .map(v => Number(v))
+      .filter(i => i >= 0 && i < images.length);
+    json(res, 200, {
+      ok: r.status === 0,
+      mode: 'vision',
+      images: out,
+      count: report.count || 0,
+      skipped: report.skipped || 0,
+      skippedIndices,
+      errors: report.errors || [],
+      output: `${r.stdout || ''}${r.stderr || ''}`.trim(),
+    });
+  } catch (e) {
+    json(res, 500, { ok: false, error: `人像 AI 抠图失败：${e.message}` });
+  } finally {
+    await fsp.rm(tmp, { recursive: true, force: true });
+  }
+}
+
 async function handleZip(res, slug) {
   if (!safeSlug(slug)) return json(res, 400, { ok: false, error: 'bad slug' });
   const dir = path.join(PACKS, slug);
@@ -228,13 +288,16 @@ const server = http.createServer(async (req, res) => {
     let pathname = decodeURIComponent(url.pathname);
 
     if (req.method === 'GET' && pathname === '/api/info') {
-      return json(res, 200, { ok: true, appBuilt: fs.existsSync(APP_BIN), appBundle: APP_BUNDLE, root: ROOT, packs: await listPacks(), port: PORT });
+      return json(res, 200, { ok: true, appBuilt: fs.existsSync(APP_BIN), matteVision: fs.existsSync(APP_BIN), appBundle: APP_BUNDLE, root: ROOT, packs: await listPacks(), port: PORT });
     }
     if (req.method === 'GET' && pathname === '/api/packs') {
       return json(res, 200, { ok: true, packs: await listPacks() });
     }
     if (req.method === 'POST' && pathname === '/api/save') {
       return await handleSave(req, res);
+    }
+    if (req.method === 'POST' && pathname === '/api/matte') {
+      return await handleMatte(req, res);
     }
     if (req.method === 'GET' && pathname.startsWith('/api/zip/')) {
       return await handleZip(res, pathname.slice('/api/zip/'.length));

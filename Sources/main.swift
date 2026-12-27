@@ -408,6 +408,9 @@ if let dir = argValue("--preview-pack"), let out = argValue("--preview-pack", 2)
     Snapshot.previewPack(dir: dir, out: out)
     exit(0)
 }
+if cliArgs.contains("--matte") || cliArgs.contains("--matte-dir") {
+    exit(VisionMatte.runCLI(cliArgs))
+}
 
 let app = NSApplication.shared
 let delegate = AppDelegate()

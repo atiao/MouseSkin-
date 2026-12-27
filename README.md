@@ -40,12 +40,12 @@ node tools/workbench/server.mjs --port 8788 --no-open  # 指定端口 / 不自�
 - **上传图片帧**：按动作状态（待机 / 行走 / 奔跑 / 点击拍打 / 双击翻滚 / 打盹 / 拖拽）点击或拖入多张 PNG / JPG / WebP / GIF；缩略图可拖动排序、逐帧删除，每个状态可设 FPS 与是否循环；首张帧图会自动填好画布尺寸与热点（底部居中）
 - **上传声音**：点击 / 翻滚两个事件各可传一个音频（wav / mp3 / m4a / aiff / ogg / flac），支持试听与音量调节
 - **实时预览**：右侧按状态播放帧动画（含缺帧回退提示），叠加画布虚线框与热点准星，显示帧号 / fps / 循环方式，支持暂停
-- **预览内一键抠图（去背景）**：展开「智能抠图」面板，从四边采样背景色并泛洪，自动识别并保护中心主体（脸 / 浅色衣物 / 深色头发），可调容差、羽化、保护开关与作用范围（当前帧 / 当前状态 / 全部帧）；支持「原图对比」与「撤销上次」，处理后透明 PNG 直接同步到缩略图与预览，保存即生效。适合纯色或简单背景；舞台灯光等复杂背景可调高容差，或使用专门的精细抠图工具
+- **预览内一键抠图（去背景）**：展开「智能抠图」面板，默认调用 **macOS Vision 本地人像语义分割**（`VNGeneratePersonSegmentationRequest`，不联网、不装模型、不依赖前景/背景色差，低对比度和复杂舞台灯光也能准确分离人物与发丝，并只保留最大人物连通域）；可调边缘羽化与作用范围（当前帧 / 当前状态 / 全部帧），支持「原图对比」与「撤销上次」，处理后透明 PNG 直接同步到缩略图与预览，保存即生效。未检测到人物时自动回退颜色键控；也可勾选「强制颜色键控」手动使用容差 + 保护中心主体的泛洪算法处理纯色背景 / 非人像素材
 - **预览内截图**：「截屏取图」调用浏览器屏幕捕获选择屏幕/窗口抓取一帧；也可按 `⌘⇧4` 截图后 `⌘V` 直接粘贴为当前状态新帧；「预览截图」导出当前预览画面 PNG（含热点与帧信息），「状态总览图」导出各状态首帧拼版 PNG
 - **参数**：名称、slug（自动清洗，`cat-example` 保留给示例包）、画布宽高、热点、体型系数、水平镜像、点击粒子、跟随偏移
 - **一键生成**：写入 `packs/<slug>/`（`manifest.json` + 帧图 + `sounds/`）后自动调用 `MeowCursor --pack-check` 校验，并把完整输出、zip 下载链接、启动命令（静音 / `--sound`）显示在页面上。**工作台不会自动启动引擎**，是否替换系统指针由你复制命令手动执行
 - 右下角列出仓库中已有的素材包，可直接下载 zip；页面无任何外部 CDN / npm 依赖
-- 本地接口：`GET /api/info`、`GET /api/packs`、`POST /api/save`（JSON，图片帧与音频以 base64 dataURL 提交）、`GET /api/zip/<slug>`、静态资源 `public/`
+- 本地接口：`GET /api/info`、`GET /api/packs`、`POST /api/save`（JSON，图片帧与音频以 base64 dataURL 提交）、`POST /api/matte`（JSON `{images:[dataURL...], feather}`，调用引擎 Vision 人像分割，返回透明 PNG 与 `skippedIndices`）、`GET /api/zip/<slug>`、静态资源 `public/`
 - 自动校验需要先构建引擎（`./build.sh`）；未构建时仍会写入素材包，并在结果里标黄提示
 
 ## 命令行（已为"通用素材工具"备好的后端接口）
@@ -57,6 +57,8 @@ node tools/workbench/server.mjs --port 8788 --no-open  # 指定端口 / 不自�
 | `MeowCursor --preview-pack <包目录> <out.png>` | 渲染素材包状态预览图（各状态实际选帧 + 镜像效果） |
 | `MeowCursor --export-cat-pack <目录>` | 把内置矢量猫烘焙成一套 PNG 帧 + manifest，作为格式参考实现 |
 | `MeowCursor --snapshot <目录>` | 渲染矢量猫姿势对照表与 1024 图标 |
+| `MeowCursor --matte <输入> <输出> [--feather N]` | 本地 Vision 人像分割去背景，输出透明 PNG；未检测到人物则保留原图并输出 JSON `skipped:1` |
+| `MeowCursor --matte-dir <目录> [--feather N]` | 批量处理目录内所有图片（工作台 `/api/matte` 底层调用），输出 `count` / `skipped` / `skippedFiles` |
 | `MeowCursor --selftest` | 无界面自检（跟随/坐下/趴睡/转身/挥爪/打滚/静音/素材包闭环） |
 | `./build.sh` | 一键：编译 → 预览图 → 导出示例素材包并校验 → 图标 → 打包签名 |
 | `MEOW_DEBUG=1` | 调试日志写入 `/tmp/meow_debug.log` |
@@ -139,6 +141,7 @@ MeowCursor/
 │   ├── Theme.swift      ★ 通用素材层：PetRenderer 协议、manifest 模型、AssetPack 加载器、SpriteRenderer、PackSoundPlayer
 │   ├── CatBrain.swift   通用"大脑"：弹簧跟随、状态机（走/坐/睡/挥爪/打滚/拖动）、粒子、click/roll 事件与限流
 │   ├── Snapshot.swift   离屏渲染：姿势表、图标、素材包导出/校验/预览
+│   ├── VisionMatte.swift 本地 Vision 人像语义分割（最大人物连通域 + 羽化 + --matte/--matte-dir CLI）
 │   ├── SelfTest.swift   --selftest 无界面自检
 │   └── main.swift       应用入口：覆盖层窗口、120Hz 轮询、光标隐藏/恢复、状态栏菜单、CLI 分发
 ├── tools/workbench/
@@ -168,5 +171,6 @@ MeowCursor/
 - 仅 macOS（Apple Silicon，macOS 13+）；未做 Windows / Linux 版
 - 内置矢量猫是 2D 原创萌猫（参考站为 3D 渲染）
 - 素材包声音用 `NSSound` 播放常见格式（wav/aiff/mp3 等），仅支持 `click`、`roll` 两个事件
+- Vision 抠图只识别「人」；非人像素材会自动回退颜色键控，人物与旁边路人身体相连时可能一并保留
 - 全屏独占应用或 DRM 受保护内容上，系统可能不允许覆盖层显示
 - 若菜单栏图标被刘海挤掉，可 `pkill -TERM MeowCursor` 退出（会先恢复系统指针）
