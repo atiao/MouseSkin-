@@ -685,7 +685,7 @@ code{font-family:var(--mono)}
       </div>
       <div class="dz-msg" id="staticMsg"></div>
       <input type="file" id="staticFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" hidden>
-      <p class="hintline">上传 / 截屏 / ⌘V 粘贴后，都会自动等比缩放到下方「指针尺寸」（默认最长边 64pt、2x 高清），不使用原图尺寸；GIF 取首帧转为 PNG。抠图在高分辨率原图上运算后再缩回，保证精度。</p>
+      <p class="hintline">上传 / 截屏 / ⌘V 粘贴后，都会自动等比缩放到下方「指针尺寸」（默认最长边 64pt，输出 4x 高清帧图），不使用原图尺寸；GIF 取首帧转为 PNG。预览用高分辨率源绘制，抠图也在高清原图上运算后再缩回，保证清晰与精度。</p>
     </div>
 
     <!-- 2 指针参数 -->
@@ -693,9 +693,9 @@ code{font-family:var(--mono)}
       <div class="sec-head"><span class="sec-num">2</span><h2>指针参数</h2><span class="sec-sub">与动态皮肤一致的基础配置</span></div>
       <div class="sz-presets" id="staticSizePresets">
         <span class="flabel">指针尺寸预设</span>
-        <button type="button" class="sz-pill" data-size="48" title="最长边 48pt（2x = 96px）">小 · 48pt</button>
-        <button type="button" class="sz-pill active" data-size="64" title="最长边 64pt（2x = 128px）">标准 · 64pt</button>
-        <button type="button" class="sz-pill" data-size="96" title="最长边 96pt（2x = 192px）">大 · 96pt</button>
+        <button type="button" class="sz-pill" data-size="48" title="最长边 48pt（4x = 192px）">小 · 48pt</button>
+        <button type="button" class="sz-pill active" data-size="64" title="最长边 64pt（4x = 256px）">标准 · 64pt</button>
+        <button type="button" class="sz-pill" data-size="96" title="最长边 96pt（4x = 384px）">大 · 96pt</button>
         <span class="sz-preset-tip">上传与截屏自动缩放到该尺寸，不使用原图</span>
       </div>
       <div class="fgrid">
@@ -2434,10 +2434,10 @@ function randomStaticSlug() {
   const s = Math.random().toString(36).slice(2, 6).replace(/[^a-z0-9]/g, '0');
   return 'static-' + (s.length >= 3 ? s : 'new');
 }
-const STATIC_PIXEL_SCALE = 2; // 2x 高清，画布单位为逻辑点
+const STATIC_PIXEL_SCALE = 4; // 输出 4x 高清帧图；屏幕显示尺寸仍由 canvas 逻辑点决定
 const staticState = {
   name: '', slug: randomStaticSlug(),
-  sizePreset: 64, maxSide: 64,   // 默认最长边 64pt（=128px），绝不使用原图尺寸
+  sizePreset: 64, maxSide: 64,   // 默认最长边 64pt（输出 4x=256px），绝不使用原图尺寸
   canvas: { width: 64, height: 64 }, canvasTouched: false,
   hotspot: { x: 32, y: 32 }, scale: 1, mirror: true, particles: false,
   follow: { x: 0, y: 0 }, frame: null, matteCompare: false, saving: false,
@@ -2524,7 +2524,8 @@ function renderStaticThumb() {
   const t = document.createElement('div');
   t.className = 'thumb';
   t.title = `${fr.name} · ${fr.w}×${fr.h}`;
-  t.innerHTML = `<img src="${fr.dataURL}" alt="" draggable="false"><span class="idx">1</span><button type="button" class="tbtn del" style="opacity:1" title="移除图片">&#10005;</button>`;
+  const thumbSrc = fr.hiMattedDataURL || fr.hiDataURL || fr.dataURL;
+  t.innerHTML = `<img src="${thumbSrc}" alt="" draggable="false"><span class="idx">1</span><button type="button" class="tbtn del" style="opacity:1" title="移除图片">&#10005;</button>`;
   t.querySelector('.tbtn.del').addEventListener('click', e => { e.stopPropagation(); clearStaticFrame(); });
   staticThumbWrap.appendChild(t);
 }
@@ -2599,6 +2600,8 @@ function drawStaticPreview() {
   }
   const ctx = staticStageCanvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   drawChecker(ctx, 0, 0, W, H, 20);
   const fr = staticState.frame;
   staticStageEmpty.hidden = !!fr;
@@ -2620,7 +2623,10 @@ function drawStaticPreview() {
   ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
   ctx.strokeRect(dx + 0.5, dy + 0.5, dw, dh);
   ctx.restore();
-  const img = staticState.matteCompare && fr.origImg ? fr.origImg : fr.img;
+  // 预览始终用高分辨率源绘制（原图或高清抠图结果），避免放大低清输出帧导致发糊
+  const img = staticState.matteCompare
+    ? (fr.hiImg || fr.origImg || fr.img)
+    : (fr.hiMattedImg || fr.hiImg || fr.img);
   if (img) {
     ctx.save();
     ctx.shadowColor = 'rgba(70,50,130,.22)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 7;
@@ -2663,7 +2669,10 @@ async function applyStaticMatte() {
     protect: $s('staticMatteProtect').checked,
     useVision: matteVisionAvailable && !$s('staticMatteColorMode').checked,
   };
-  const undo = { dataURL: fr.dataURL, img: fr.img, origImg: fr.origImg, origDataURL: fr.origDataURL };
+  const undo = {
+    dataURL: fr.dataURL, img: fr.img, origImg: fr.origImg, origDataURL: fr.origDataURL,
+    hiMattedDataURL: fr.hiMattedDataURL, hiMattedImg: fr.hiMattedImg,
+  };
   staticMatteUndoStack.push(undo);
   if (staticMatteUndoStack.length > 5) staticMatteUndoStack.shift();
   if (!fr.origImg) { fr.origImg = fr.img; fr.origDataURL = fr.dataURL; }
@@ -2693,6 +2702,8 @@ async function applyStaticMatte() {
     const resultImg = await loadImage(resultHi);
     const hiRec = { dataURL: resultHi, img: resultImg, w: resultImg.naturalWidth, h: resultImg.naturalHeight };
     const norm = await normalizeStaticRecord(hiRec, staticState.maxSide);
+    fr.hiMattedDataURL = resultHi;
+    fr.hiMattedImg = resultImg;
     fr.dataURL = norm.dataURL;
     fr.img = norm.img;
     fr.w = norm.w; fr.h = norm.h; fr.canvas = norm.canvas;
@@ -2712,6 +2723,7 @@ function undoStaticMatte() {
   const fr = staticState.frame;
   if (!u || !fr) { refreshStatic(); return; }
   fr.dataURL = u.dataURL; fr.img = u.img; fr.origImg = u.origImg; fr.origDataURL = u.origDataURL;
+  fr.hiMattedDataURL = u.hiMattedDataURL; fr.hiMattedImg = u.hiMattedImg;
   staticState.matteCompare = false;
   renderStaticThumb();
   refreshStatic();
