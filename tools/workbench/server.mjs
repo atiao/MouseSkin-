@@ -166,6 +166,31 @@ async function handleSave(req, res) {
     soundsOut[key] = { file: rel, volume: Math.min(1, Math.max(0, Number(s.volume ?? 1))) };
   }
 
+  // 图鉴按状态上传的原始图片：写入 states/<id>/ 并在 manifest 中保留映射
+  const atlasStatesOut = {};
+  const atlasIn = payload.atlasStates && typeof payload.atlasStates === 'object' ? payload.atlasStates : {};
+  for (const [id, st] of Object.entries(atlasIn)) {
+    if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(id)) continue;
+    if (!st || !Array.isArray(st.frames) || st.frames.length === 0 || st.frames.length > 60) continue;
+    const rels = [];
+    for (let i = 0; i < st.frames.length; i++) {
+      let dec;
+      try { dec = decodeDataURL(st.frames[i]); } catch (e) { return json(res, 400, { ok: false, error: `图鉴状态 ${id} 第 ${i + 1} 帧：${e.message}` }); }
+      if (!/^image\/(png|jpeg|webp)$/.test(dec.mime)) return json(res, 400, { ok: false, error: `图鉴状态 ${id} 仅支持 png/jpeg/webp` });
+      const ext = dec.mime === 'image/jpeg' ? 'jpg' : dec.mime.split('/')[1];
+      const rel = `states/${id}/${String(i).padStart(2, '0')}.${ext}`;
+      files.push({ rel, buf: dec.buf });
+      rels.push(rel);
+    }
+    const animKey = ANIM_KEYS.includes(st.animKey) ? st.animKey : 'idle';
+    atlasStatesOut[id] = {
+      name: String(st.name || id).slice(0, 60),
+      animKey,
+      skinType: st.skinType === 'static' ? 'static' : 'dynamic',
+      frames: rels,
+    };
+  }
+
   // 写入磁盘（先写临时目录再替换，避免半成品）
   await fsp.mkdir(PACKS, { recursive: true });
   const target = path.join(PACKS, slug);
@@ -191,6 +216,7 @@ async function handleSave(req, res) {
       follow: { x: Number(payload.follow?.x ?? 0) || 0, y: Number(payload.follow?.y ?? 0) || 0 },
       animations: animsOut,
       sounds: soundsOut,
+      atlasStates: atlasStatesOut,
     };
     await fsp.writeFile(path.join(tmp, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
     await fsp.rm(target, { recursive: true, force: true });
@@ -203,7 +229,7 @@ async function handleSave(req, res) {
   const check = runPackCheck(target);
   const rel = path.relative(ROOT, target);
   json(res, 200, {
-    ok: true, slug, dir: target, relDir: rel, frames: frameTotal, skinType, animations: Object.keys(animsOut), sounds: Object.keys(soundsOut),
+    ok: true, slug, dir: target, relDir: rel, frames: frameTotal, skinType, animations: Object.keys(animsOut), sounds: Object.keys(soundsOut), atlasStates: Object.keys(atlasStatesOut),
     check, zipUrl: `/api/zip/${slug}`,
     // `open` 启动的 App 工作目录是 `/`，因此 --theme 必须给绝对路径
     launchCommand: `open "${APP_BUNDLE}" --args --theme "${target}"`,

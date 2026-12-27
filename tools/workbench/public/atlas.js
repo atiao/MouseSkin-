@@ -495,6 +495,23 @@
       note: '按住鼠标拖动时播放；缺省回退到 idle' }
   ];
 
+  /* ---------- 每个图鉴状态对应的默认 MouseSkin 动画键 ---------- */
+  var DEFAULT_ANIM = {
+    'win-normal-select': 'idle', 'win-link-select': 'click', 'win-text-select': 'idle',
+    'win-wait': 'nap', 'win-background': 'drag', 'win-move': 'walk',
+    'win-sizehor': 'run', 'win-sizever': 'run', 'win-sizenwse': 'run', 'win-sizenesw': 'run',
+    'win-no': 'roll', 'win-cross': 'click', 'win-help': 'nap', 'win-pen': 'drag',
+    'win-pin': 'click', 'win-people': 'walk', 'win-up-arrow': 'idle',
+    'mac-grab': 'drag', 'mac-grabbing': 'drag', 'mac-beachball': 'nap', 'mac-copy': 'click',
+    'mac-zoom-in': 'run', 'mac-zoom-out': 'run', 'mac-ibeam': 'idle', 'mac-crosshair': 'click',
+    'mac-hidden': 'nap', 'mac-drop': 'drag'
+  };
+  var ANIM_KEYS = ['idle', 'walk', 'run', 'click', 'roll', 'nap', 'drag'];
+  var ALL_STATES = states.concat(macStates, dynamicStates);
+  ALL_STATES.forEach(function (it) {
+    if (!it.animKey) it.animKey = DEFAULT_ANIM[it.id] || 'idle';
+  });
+
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -720,10 +737,77 @@
     return root;
   }
 
+  /* ---------- 嵌入静态/动态 Tab 的「按状态上传图片」选择器 ---------- */
+  function renderPicker(mountEl, opts) {
+    if (!mountEl) return;
+    opts = opts || {};
+    var entries = opts.entries || {};
+    var selectedId = opts.selectedId || states[0].id;
+    var activeGroup = opts.group || 'all';
+    var root = document.createElement('div');
+    root.className = 'ca-pick';
+    root.innerHTML =
+      '<div class="ca-pick-bar">' +
+        '<div class="ca-pick-filters">' + GROUPS.map(function (g) {
+          return '<button type="button" class="ca-pick-filter' + (g.key === activeGroup ? ' is-active' : '') +
+            '" data-group="' + g.key + '">' + esc(g.label) + '</button>';
+        }).join('') + '</div>' +
+        '<span class="ca-pick-count" data-pick-count></span>' +
+      '</div>' +
+      '<div class="ca-pick-grid" data-pick-grid></div>';
+
+    var grid = root.querySelector('[data-pick-grid]');
+    var countEl = root.querySelector('[data-pick-count]');
+    function paint() {
+      var items = ALL_STATES.filter(function (it) {
+        return activeGroup === 'all' || it.os === activeGroup;
+      });
+      var configured = ALL_STATES.filter(function (it) { return entries[it.id] && entries[it.id].count > 0; }).length;
+      countEl.textContent = '已配置 ' + configured + ' / ' + ALL_STATES.length + ' 个状态';
+      grid.innerHTML = items.map(function (it) {
+        var en = entries[it.id];
+        var has = !!(en && en.count > 0);
+        var badge = has ? '<span class="ca-pick-badge' + (en.count > 1 ? ' is-multi' : '') + '">' +
+          (en.count > 1 ? en.count + ' 帧' : '已上传') + '</span>' : '';
+        return '<button type="button" class="ca-pick-card' + (it.id === selectedId ? ' is-selected' : '') +
+          (has ? ' has-image' : '') + '" data-id="' + esc(it.id) + '" title="' + esc(it.zh + ' · ' + it.en + ' → ' + it.animKey) + '">' +
+          '<span class="ca-pick-no">' + esc(it.no) + '</span>' + badge +
+          '<span class="ca-pick-icon">' + it.icon + '</span>' +
+          '<span class="ca-pick-zh">' + esc(it.zh) + '</span>' +
+          '<span class="ca-pick-key">' + esc(it.animKey) + '</span>' +
+        '</button>';
+      }).join('');
+    }
+    root.querySelector('.ca-pick-filters').addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('.ca-pick-filter') : null;
+      if (!btn) return;
+      activeGroup = btn.getAttribute('data-group');
+      root.querySelectorAll('.ca-pick-filter').forEach(function (b) { b.classList.toggle('is-active', b === btn); });
+      paint();
+    });
+    grid.addEventListener('click', function (e) {
+      var card = e.target.closest ? e.target.closest('.ca-pick-card') : null;
+      if (!card) return;
+      selectedId = card.getAttribute('data-id');
+      grid.querySelectorAll('.ca-pick-card').forEach(function (c) { c.classList.toggle('is-selected', c === card); });
+      if (typeof opts.onSelect === 'function') {
+        var item = ALL_STATES.filter(function (x) { return x.id === selectedId; })[0];
+        if (item) opts.onSelect(item);
+      }
+    });
+    paint();
+    if (typeof mountEl.replaceChildren === 'function') mountEl.replaceChildren(root);
+    else { mountEl.innerHTML = ''; mountEl.appendChild(root); }
+    return root;
+  }
+
   global.CURSOR_ATLAS = {
     states: states,
     macStates: macStates,
     dynamicStates: dynamicStates,
-    render: render
+    allStates: ALL_STATES,
+    animKeys: ANIM_KEYS,
+    render: render,
+    renderPicker: renderPicker
   };
 })(typeof window !== 'undefined' ? window : globalThis);

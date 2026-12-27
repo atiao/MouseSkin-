@@ -524,9 +524,6 @@ code{font-family:var(--mono)}
       <button type="button" class="top-tab active" id="tabDynamic" data-tab="dynamic" role="tab" aria-selected="true">
         <span class="tt-ico" aria-hidden="true">✧</span>动态鼠标皮肤<span class="tt-tag">帧动画</span>
       </button>
-      <button type="button" class="top-tab" id="tabAtlas" data-tab="atlas" role="tab" aria-selected="false">
-        <span class="tt-ico" aria-hidden="true">▤</span>鼠标指针图鉴<span class="tt-tag">图鉴</span>
-      </button>
     </div>
     <span class="tabbar-hint" id="tabHint">多状态帧动画 + 音效，生成完整动态素材包</span>
   </div>
@@ -630,6 +627,33 @@ code{font-family:var(--mono)}
       </div>
     </div>
 
+    <!-- 3.5 鼠标指针图鉴 · 按状态上传动态帧 -->
+    <div class="card" id="dynamicAtlasCard">
+      <div class="sec-head"><span class="sec-num">3.5</span><h2>鼠标指针图鉴 · 按状态上传动态帧</h2><span class="sec-sub" id="dynamicAtlasSummary">不同状态可上传不同帧序列</span></div>
+      <p class="hintline">点选图鉴中的任一状态，为它上传专属的多帧动画；生成素材包时会按「对应动画键」写入动画槽位，并附带完整的按状态图集。</p>
+      <div id="dynamicAtlasPicker"></div>
+      <div class="ase-box" id="dynamicAtlasEditor" hidden>
+        <div class="ase-head">
+          <b id="dynamicAtlasTitle"></b>
+          <label>对应动画键 <select id="dynamicAtlasAnimKey"></select></label>
+        </div>
+        <div class="ase-body">
+          <div class="ase-drop" id="dynamicAtlasDrop" tabindex="0" role="button">
+            <span>点击或拖入该状态的多帧图片</span>
+            <small>支持 PNG / JPG / WebP / GIF · 也可 ⌘V 粘贴或截屏取图</small>
+          </div>
+          <div class="ase-preview" id="dynamicAtlasPreview">
+            <span>该状态暂无帧</span>
+          </div>
+        </div>
+        <div class="ase-tools">
+          <button type="button" class="btn light sm" id="dynamicAtlasGrab">截屏取图</button>
+          <button type="button" class="btn-ghost sm" id="dynamicAtlasRemove">清空该状态帧</button>
+        </div>
+        <input type="file" id="dynamicAtlasFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" multiple hidden>
+      </div>
+    </div>
+
     <!-- 生成 -->
     <div class="card">
       <div class="sec-head" style="margin-bottom:10px"><span class="sec-num">4</span><h2>生成素材包</h2></div>
@@ -686,6 +710,35 @@ code{font-family:var(--mono)}
       <div class="dz-msg" id="staticMsg"></div>
       <input type="file" id="staticFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" hidden>
       <p class="hintline">上传 / 截屏 / ⌘V 粘贴后，都会自动等比缩放到下方「指针尺寸」（默认最长边 64pt，输出 4x 高清帧图），不使用原图尺寸；GIF 取首帧转为 PNG。预览用高分辨率源绘制，抠图也在高清原图上运算后再缩回，保证清晰与精度。</p>
+    </div>
+
+    <!-- 1.5 鼠标指针图鉴 · 按状态上传静态图片 -->
+    <div class="card" id="staticAtlasCard">
+      <div class="sec-head"><span class="sec-num">1.5</span><h2>鼠标指针图鉴 · 按状态上传图片</h2><span class="sec-sub" id="staticAtlasSummary">不同状态可上传不同图片</span></div>
+      <p class="hintline">点选图鉴中的任一指针状态，为它上传专属图片（自动缩放到合理指针尺寸）；生成时会按「对应动画键」写入动画槽位，并附带完整的按状态图集。</p>
+      <div id="staticAtlasPicker"></div>
+      <div class="ase-box" id="staticAtlasEditor" hidden>
+        <div class="ase-head">
+          <b id="staticAtlasTitle"></b>
+          <label>对应动画键 <select id="staticAtlasAnimKey"></select></label>
+        </div>
+        <div class="ase-body">
+          <div class="ase-drop" id="staticAtlasDrop" tabindex="0" role="button">
+            <span>点击或拖入该状态的图片</span>
+            <small>PNG / JPG / WebP / GIF · 自动缩放到指针尺寸，支持 ⌘V 粘贴与截屏</small>
+          </div>
+          <div class="ase-preview" id="staticAtlasPreview">
+            <span>该状态暂无图片</span>
+          </div>
+        </div>
+        <div class="ase-tools">
+          <button type="button" class="btn light sm" id="staticAtlasGrab">截屏取图</button>
+          <button type="button" class="btn light sm" id="staticAtlasMatte">智能抠图</button>
+          <button type="button" class="btn-ghost sm" id="staticAtlasRemove">移除该状态图片</button>
+        </div>
+        <input type="file" id="staticAtlasFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" hidden>
+        <div class="pv-status" id="staticAtlasStatus"></div>
+      </div>
     </div>
 
     <!-- 2 指针参数 -->
@@ -802,13 +855,9 @@ code{font-family:var(--mono)}
 </main>
 </div>
 
-<!-- ============================== 鼠标指针图鉴 ============================== -->
-<div class="tab-panel" id="panelAtlas" data-panel="atlas" hidden>
-  <div class="atlas-wrap"><div id="atlasMount"></div></div>
-</div>
-
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="/atlas.js"></script>
 <script>
 'use strict';
 
@@ -1453,7 +1502,8 @@ function validate() {
   const sc = Number(state.scale);
   if (!Number.isFinite(sc) || sc < 0.2 || sc > 4) errs.push('体型系数 scale 需在 0.2 ~ 4 之间');
   const total = ANIM_KEYS.reduce((n, k) => n + state.anims[k].frames.length, 0);
-  if (total === 0) errs.push('至少为一个状态上传图片帧（建议先上传「待机 idle」）');
+  const atlasTotal = Object.values(dynamicAtlas.entries).reduce((n, e) => n + (e.frames ? e.frames.length : 0), 0);
+  if (total === 0 && atlasTotal === 0) errs.push('至少为一个状态上传图片帧（建议先上传「待机 idle」）');
   for (const def of ANIM_DEFS) {
     const a = state.anims[def.key];
     if (a.frames.length > MAX_FRAMES) errs.push(`${def.label}（${def.key}）最多 ${MAX_FRAMES} 帧`);
@@ -1800,6 +1850,15 @@ async function handleSave() {
     const s = state.sounds[def.key];
     if (s) sounds[def.key] = { dataURL: s.dataURL, filename: s.name, volume: clamp(s.volume, 0, 1) };
   }
+  const atlasStates = buildAtlasStatesPayload(dynamicAtlas.entries, false);
+  for (const [id, e] of Object.entries(dynamicAtlas.entries)) {
+    if (!e.frames.length) continue;
+    animations[e.animKey] = {
+      frames: e.frames.map(f => f.dataURL),
+      fps: clamp(Number(e.fps) || 10, 0.5, 60),
+      loop: e.loop !== false,
+    };
+  }
   const payload = {
     slug: String(state.slug).trim(),
     name: (String(state.name).trim() || String(state.slug).trim()),
@@ -1814,6 +1873,7 @@ async function handleSave() {
     follow: { x: Number(state.follow.x) || 0, y: Number(state.follow.y) || 0 },
     animations,
     sounds,
+    atlasStates,
   };
 
   try {
@@ -2382,9 +2442,17 @@ document.addEventListener('paste', async e => {
       if (!f) continue;
       e.preventDefault();
       if (activeTab === 'static') {
+        if (bindAtlasStateUI.pasteOverride && bindAtlasStateUI.pasteOverride('static', f)) {
+          setStaticAtlasStatus('已粘贴到当前图鉴状态', 'ok');
+          return;
+        }
         await ingestStaticFiles([f]);
         setStaticPvStatus('已粘贴截图并设为静态皮肤单帧', 'ok');
       } else {
+        if (bindAtlasStateUI.pasteOverride && bindAtlasStateUI.pasteOverride('dynamic', f)) {
+          toast('已粘贴到当前图鉴状态', 'ok');
+          return;
+        }
         await ingestImages(state.previewKey, [f]);
         setPvStatus(`已粘贴截图并加入「${labelOf(state.previewKey)}」`, 'ok');
       }
@@ -2395,25 +2463,12 @@ document.addEventListener('paste', async e => {
 
 /* ============================== 顶层 Tab 分类 ============================== */
 const TAB_HINTS = {
-  static: '单帧图片生成恒定指针，支持抠图与热点校准',
-  dynamic: '多状态帧动画 + 音效，生成完整动态素材包',
-  atlas: '浏览仓库中各类鼠标指针素材与状态图鉴',
+  static: '单帧图片 + 图鉴按状态上传，支持抠图与热点校准',
+  dynamic: '多状态帧动画 + 图鉴按状态上传 + 音效',
 };
-function renderAtlas() {
-  const mount = $('#atlasMount');
-  if (!mount) return;
-  if (!window.CURSOR_ATLAS || typeof window.CURSOR_ATLAS.render !== 'function') {
-    mount.innerHTML = '<div class="atlas-fallback"><b>鼠标指针图鉴尚未加载</b><span>图鉴模块 <code>/atlas.js</code> 与 <code>/atlas.css</code> 暂不可用，请稍后刷新页面重试；其他编辑功能不受影响。</span></div>';
-    return;
-  }
-  try {
-    window.CURSOR_ATLAS.render(mount, { packs: state.packs || [] });
-  } catch (e) {
-    mount.innerHTML = `<div class="atlas-fallback"><b>图鉴渲染出错</b><span>${esc((e && e.message) || String(e))}</span></div>`;
-  }
-}
 function switchTab(name) {
-  if (name !== 'static' && name !== 'dynamic' && name !== 'atlas') return;
+  if (name === 'atlas') name = 'dynamic';
+  if (name !== 'static' && name !== 'dynamic') return;
   activeTab = name;
   for (const btn of topTabs) {
     const on = btn.dataset.tab === name;
@@ -2422,10 +2477,9 @@ function switchTab(name) {
   }
   $('#panelDynamic').hidden = name !== 'dynamic';
   $('#panelStatic').hidden = name !== 'static';
-  $('#panelAtlas').hidden = name !== 'atlas';
   tabHint.textContent = TAB_HINTS[name] || '';
-  if (name === 'static') refreshStatic();
-  if (name === 'atlas') renderAtlas();
+  if (name === 'static') { refreshStatic(); renderStaticAtlasPicker(); }
+  if (name === 'dynamic') renderDynamicAtlasPicker();
 }
 for (const btn of topTabs) btn.addEventListener('click', () => switchTab(btn.dataset.tab));
 
@@ -2569,7 +2623,8 @@ function staticValidate() {
   if (!Number.isFinite(cw) || !Number.isFinite(ch) || cw < 32 || cw > 2048 || ch < 32 || ch > 2048) errs.push('画布宽高需在 32 ~ 2048 之间');
   const sc = Number(staticState.scale);
   if (!Number.isFinite(sc) || sc < 0.2 || sc > 4) errs.push('体型系数 scale 需在 0.2 ~ 4 之间');
-  if (!staticState.frame) errs.push('请先上传一张图片作为静态鼠标皮肤');
+  const atlasCount = Object.values(staticAtlas.entries).filter(e => e && e.frame).length;
+  if (!staticState.frame && atlasCount === 0) errs.push('请先上传一张图片作为静态鼠标皮肤，或在下方图鉴中为至少一个状态上传图片');
   return errs;
 }
 function refreshStatic() {
@@ -2752,6 +2807,16 @@ async function handleStaticSave() {
   staticSaveBtn.innerHTML = '<span class="spin"></span>正在生成并校验…';
   const cw = Math.round(clamp(Number(staticState.canvas.width) || 240, 32, 2048));
   const ch = Math.round(clamp(Number(staticState.canvas.height) || 200, 32, 2048));
+  const animations = {};
+  const atlasStates = buildAtlasStatesPayload(staticAtlas.entries, true);
+  const atlasEntries = Object.entries(staticAtlas.entries).filter(([, e]) => e.frame);
+  if (atlasEntries.length) {
+    for (const [, e] of atlasEntries) {
+      animations[e.animKey] = { frames: [e.frame.dataURL], fps: 1, loop: true };
+    }
+  } else {
+    animations.idle = { frames: [staticState.frame.dataURL], fps: 1, loop: true };
+  }
   const payload = {
     skinType: 'static',
     slug: String(staticState.slug).trim(),
@@ -2765,8 +2830,9 @@ async function handleStaticSave() {
     mirror: !!staticState.mirror,
     particles: !!staticState.particles,
     follow: { x: Number(staticState.follow.x) || 0, y: Number(staticState.follow.y) || 0 },
-    animations: { idle: { frames: [staticState.frame.dataURL], fps: 1, loop: true } },
+    animations,
     sounds: {},
+    atlasStates,
   };
   try {
     const res = await fetch('/api/save', {
@@ -2944,8 +3010,266 @@ function bindStatic() {
   refreshStatic();
 }
 
+/* ============================== 图鉴按状态上传（静态 / 动态共用） ============================== */
+const ANIM_KEY_OPTIONS = (window.CURSOR_ATLAS && window.CURSOR_ATLAS.animKeys) || ['idle', 'walk', 'run', 'click', 'roll', 'nap', 'drag'];
+const ALL_ATLAS_ITEMS = (window.CURSOR_ATLAS && window.CURSOR_ATLAS.allStates) || [];
+const ATLAS_BY_ID = {};
+ALL_ATLAS_ITEMS.forEach(it => { ATLAS_BY_ID[it.id] = it; });
+function defaultAnimKeyOf(id) { return (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].animKey) || 'idle'; }
+function fillAnimKeySelect(sel, value) {
+  sel.innerHTML = ANIM_KEY_OPTIONS.map(k => `<option value="${k}">${k}</option>`).join('');
+  if (ANIM_KEY_OPTIONS.includes(value)) sel.value = value;
+}
+const staticAtlas = { entries: {}, selectedId: 'win-normal-select', group: 'all' };
+const dynamicAtlas = { entries: {}, selectedId: 'win-normal-select', group: 'all' };
+let staticAtlasPasteMode = false, dynamicAtlasPasteMode = false;
+function atlasPickerEntries(map) {
+  const out = {};
+  for (const [id, e] of Object.entries(map)) {
+    out[id] = { count: e.frames ? e.frames.length : (e.frame ? 1 : 0) };
+  }
+  return out;
+}
+
+function setStaticAtlasStatus(text, kind) {
+  const el = $('#staticAtlasStatus');
+  el.textContent = text || '';
+  el.className = 'pv-status' + (kind ? ' ' + kind : '');
+}
+function renderStaticAtlasPicker() {
+  if (!window.CURSOR_ATLAS || !window.CURSOR_ATLAS.renderPicker) return;
+  const n = Object.values(staticAtlas.entries).filter(e => e.frame).length;
+  $('#staticAtlasSummary').textContent = `已配置 ${n} / ${ALL_ATLAS_ITEMS.length} 个状态`;
+  window.CURSOR_ATLAS.renderPicker($('#staticAtlasPicker'), {
+    entries: atlasPickerEntries(staticAtlas.entries),
+    selectedId: staticAtlas.selectedId,
+    group: staticAtlas.group,
+    onSelect: selectStaticAtlasState,
+  });
+}
+function renderStaticAtlasPreview() {
+  const e = staticAtlas.entries[staticAtlas.selectedId];
+  const box = $('#staticAtlasPreview');
+  const fr = e && e.frame;
+  if (!fr) { box.innerHTML = '<span>该状态暂无图片</span>'; return; }
+  const src = fr.hiMattedDataURL || fr.hiDataURL || fr.dataURL;
+  box.innerHTML = `<img src="${src}" alt=""><span>${fr.w}×${fr.h}px · ${esc(e.animKey)}</span>`;
+}
+function selectStaticAtlasState(item) {
+  staticAtlas.selectedId = item.id;
+  const e = staticAtlas.entries[item.id];
+  $('#staticAtlasEditor').hidden = false;
+  $('#staticAtlasTitle').textContent = `${item.no} · ${item.zh}  (${item.en})`;
+  fillAnimKeySelect($('#staticAtlasAnimKey'), (e && e.animKey) || item.animKey);
+  renderStaticAtlasPreview();
+  renderStaticAtlasPicker();
+}
+async function ingestStaticAtlasFiles(fileList) {
+  const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
+  if (!files.length) { setStaticAtlasStatus('请选择 PNG / JPG / WebP / GIF 图片', 'err'); return; }
+  let raw, rec;
+  try { raw = await fileToFrame(files[0]); rec = await normalizeStaticRecord(raw, staticState.maxSide); }
+  catch (e) { setStaticAtlasStatus('无法解码图片：' + e.message, 'err'); return; }
+  const id = staticAtlas.selectedId;
+  const old = staticAtlas.entries[id];
+  staticAtlas.entries[id] = {
+    name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
+    animKey: (old && old.animKey) || defaultAnimKeyOf(id),
+    frame: rec,
+  };
+  renderStaticAtlasPreview();
+  renderStaticAtlasPicker();
+  setStaticAtlasStatus(`已为「${(ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id}」上传图片：原图 ${raw.w}×${raw.h} → ${rec.w}×${rec.h}`, 'ok');
+}
+async function applyStaticAtlasMatte() {
+  const id = staticAtlas.selectedId;
+  const e = staticAtlas.entries[id];
+  if (!e || !e.frame) { setStaticAtlasStatus('请先为该状态上传图片', 'err'); return; }
+  const fr = e.frame;
+  const opts = {
+    tolerance: Number($s('staticMatteTol').value) || 38,
+    feather: Number($s('staticMatteFeather').value) || 0,
+    protect: $s('staticMatteProtect').checked,
+    useVision: matteVisionAvailable && !$s('staticMatteColorMode').checked,
+  };
+  setStaticAtlasStatus('正在抠图…');
+  let resultHi = null, errText = '';
+  if (opts.useVision) {
+    try {
+      const res = await fetch('/api/matte', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ images: [fr.hiDataURL || fr.dataURL], feather: opts.feather }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const skip = Array.isArray(data.skippedIndices) ? data.skippedIndices : [];
+      if (!skip.includes(0) && data.images && data.images[0]) resultHi = data.images[0];
+    } catch (err) { errText = err.message; }
+  }
+  if (!resultHi) {
+    try { resultHi = matteImageData(fr.hiImg || fr.img, opts); }
+    catch (err) { setStaticAtlasStatus('抠图失败：' + err.message, 'err'); return; }
+  }
+  try {
+    const hiImg = await loadImage(resultHi);
+    const norm = await normalizeStaticRecord({ dataURL: resultHi, img: hiImg, w: hiImg.naturalWidth, h: hiImg.naturalHeight }, staticState.maxSide);
+    fr.hiMattedDataURL = resultHi;
+    fr.hiMattedImg = hiImg;
+    fr.dataURL = norm.dataURL; fr.img = norm.img; fr.w = norm.w; fr.h = norm.h;
+    renderStaticAtlasPreview();
+    setStaticAtlasStatus(`已抠图并缩放到 ${fr.w}×${fr.h}${errText ? ' · Vision 不可用，已回退颜色模式' : ''}`, 'ok');
+  } catch (err) { setStaticAtlasStatus('处理抠图结果失败：' + err.message, 'err'); }
+}
+async function staticAtlasScreenGrab() {
+  const raw = await captureScreen(setStaticAtlasStatus);
+  if (!raw) return;
+  const rec = await normalizeStaticRecord(raw, staticState.maxSide);
+  const id = staticAtlas.selectedId;
+  const old = staticAtlas.entries[id];
+  staticAtlas.entries[id] = {
+    name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
+    animKey: (old && old.animKey) || defaultAnimKeyOf(id),
+    frame: rec,
+  };
+  renderStaticAtlasPreview();
+  renderStaticAtlasPicker();
+  setStaticAtlasStatus(`已截屏并设为「${(ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id}」的图片`, 'ok');
+}
+
+function renderDynamicAtlasPicker() {
+  if (!window.CURSOR_ATLAS || !window.CURSOR_ATLAS.renderPicker) return;
+  const total = Object.values(dynamicAtlas.entries).reduce((n, e) => n + e.frames.length, 0);
+  $('#dynamicAtlasSummary').textContent = `已配置 ${Object.keys(dynamicAtlas.entries).length} 个状态 · ${total} 帧`;
+  window.CURSOR_ATLAS.renderPicker($('#dynamicAtlasPicker'), {
+    entries: atlasPickerEntries(dynamicAtlas.entries),
+    selectedId: dynamicAtlas.selectedId,
+    group: dynamicAtlas.group,
+    onSelect: selectDynamicAtlasState,
+  });
+}
+function renderDynamicAtlasPreview() {
+  const e = dynamicAtlas.entries[dynamicAtlas.selectedId];
+  const box = $('#dynamicAtlasPreview');
+  if (!e || !e.frames.length) { box.innerHTML = '<span>该状态暂无帧</span>'; return; }
+  const first = e.frames[0];
+  box.innerHTML = `<img src="${first.dataURL}" alt=""><span>${e.frames.length} 帧 · ${first.w}×${first.h} · ${esc(e.animKey)}</span>`;
+}
+function selectDynamicAtlasState(item) {
+  dynamicAtlas.selectedId = item.id;
+  const e = dynamicAtlas.entries[item.id];
+  $('#dynamicAtlasEditor').hidden = false;
+  $('#dynamicAtlasTitle').textContent = `${item.no} · ${item.zh}  (${item.en})`;
+  fillAnimKeySelect($('#dynamicAtlasAnimKey'), (e && e.animKey) || item.animKey);
+  renderDynamicAtlasPreview();
+  renderDynamicAtlasPicker();
+}
+async function ingestDynamicAtlasFiles(fileList) {
+  const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
+  if (!files.length) return;
+  const imgs = [];
+  for (const f of files) { try { imgs.push(await fileToFrame(f)); } catch (e) { /* 跳过无法解码的文件 */ } }
+  if (!imgs.length) { toast('没有可解码的图片', 'err'); return; }
+  const id = dynamicAtlas.selectedId;
+  const old = dynamicAtlas.entries[id];
+  dynamicAtlas.entries[id] = {
+    name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
+    animKey: (old && old.animKey) || defaultAnimKeyOf(id),
+    frames: [...(old ? old.frames : []), ...imgs],
+    fps: (old && old.fps) || 10,
+    loop: old ? old.loop !== false : true,
+  };
+  renderDynamicAtlasPreview();
+  renderDynamicAtlasPicker();
+}
+async function dynamicAtlasScreenGrab() {
+  const raw = await captureScreen(msg => toast(msg, 'err'));
+  if (!raw) return;
+  const id = dynamicAtlas.selectedId;
+  const old = dynamicAtlas.entries[id];
+  dynamicAtlas.entries[id] = {
+    name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
+    animKey: (old && old.animKey) || defaultAnimKeyOf(id),
+    frames: [...(old ? old.frames : []), raw],
+    fps: (old && old.fps) || 10,
+    loop: old ? old.loop !== false : true,
+  };
+  renderDynamicAtlasPreview();
+  renderDynamicAtlasPicker();
+}
+
+function buildAtlasStatesPayload(map, isStatic) {
+  const atlasStates = {};
+  for (const [id, e] of Object.entries(map)) {
+    const frames = isStatic ? (e.frame ? [e.frame.dataURL] : []) : e.frames.map(f => f.dataURL);
+    if (!frames.length) continue;
+    atlasStates[id] = { name: e.name, animKey: e.animKey, frames, skinType: isStatic ? 'static' : 'dynamic' };
+  }
+  return atlasStates;
+}
+function bindAtlasStateUI() {
+  // 静态 Tab
+  const sd = $('#staticAtlasDrop'), sfi = $('#staticAtlasFileInput');
+  sd.addEventListener('click', () => { staticAtlasPasteMode = true; sfi.click(); });
+  sd.addEventListener('focus', () => { staticAtlasPasteMode = true; });
+  sd.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sd.click(); } });
+  sfi.addEventListener('change', () => { const fs = Array.from(sfi.files || []); sfi.value = ''; ingestStaticAtlasFiles(fs); });
+  sd.addEventListener('dragover', e => { e.preventDefault(); sd.classList.add('dragover'); });
+  sd.addEventListener('dragleave', () => sd.classList.remove('dragover'));
+  sd.addEventListener('drop', e => { e.preventDefault(); sd.classList.remove('dragover'); staticAtlasPasteMode = true; ingestStaticAtlasFiles(e.dataTransfer.files); });
+  $('#staticAtlasAnimKey').addEventListener('change', e => {
+    const old = staticAtlas.entries[staticAtlas.selectedId];
+    staticAtlas.entries[staticAtlas.selectedId] = {
+      name: (ATLAS_BY_ID[staticAtlas.selectedId] && ATLAS_BY_ID[staticAtlas.selectedId].zh) || staticAtlas.selectedId,
+      animKey: e.target.value,
+      frame: old ? old.frame : null,
+    };
+    renderStaticAtlasPreview(); renderStaticAtlasPicker();
+  });
+  $('#staticAtlasGrab').addEventListener('click', staticAtlasScreenGrab);
+  $('#staticAtlasMatte').addEventListener('click', applyStaticAtlasMatte);
+  $('#staticAtlasRemove').addEventListener('click', () => {
+    delete staticAtlas.entries[staticAtlas.selectedId];
+    renderStaticAtlasPreview(); renderStaticAtlasPicker();
+    setStaticAtlasStatus('已移除该状态的图片');
+  });
+  staticDropzone.addEventListener('click', () => { staticAtlasPasteMode = false; });
+  // 动态 Tab
+  const dd = $('#dynamicAtlasDrop'), dfi = $('#dynamicAtlasFileInput');
+  dd.addEventListener('click', () => { dynamicAtlasPasteMode = true; dfi.click(); });
+  dd.addEventListener('focus', () => { dynamicAtlasPasteMode = true; });
+  dd.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); dd.click(); } });
+  dfi.addEventListener('change', () => { const fs = Array.from(dfi.files || []); dfi.value = ''; ingestDynamicAtlasFiles(fs); });
+  dd.addEventListener('dragover', e => { e.preventDefault(); dd.classList.add('dragover'); });
+  dd.addEventListener('dragleave', () => dd.classList.remove('dragover'));
+  dd.addEventListener('drop', e => { e.preventDefault(); dd.classList.remove('dragover'); dynamicAtlasPasteMode = true; ingestDynamicAtlasFiles(e.dataTransfer.files); });
+  $('#dynamicAtlasAnimKey').addEventListener('change', e => {
+    const id = dynamicAtlas.selectedId, old = dynamicAtlas.entries[id];
+    dynamicAtlas.entries[id] = {
+      name: (ATLAS_BY_ID[id] && ATLAS_BY_ID[id].zh) || id,
+      animKey: e.target.value,
+      frames: old ? old.frames : [],
+      fps: old ? old.fps : 10,
+      loop: old ? old.loop : true,
+    };
+    renderDynamicAtlasPreview(); renderDynamicAtlasPicker();
+  });
+  $('#dynamicAtlasGrab').addEventListener('click', dynamicAtlasScreenGrab);
+  $('#dynamicAtlasRemove').addEventListener('click', () => {
+    delete dynamicAtlas.entries[dynamicAtlas.selectedId];
+    renderDynamicAtlasPreview(); renderDynamicAtlasPicker();
+  });
+  bindAtlasStateUI.pasteOverride = (tab, file) => {
+    if (tab === 'static' && staticAtlasPasteMode) { ingestStaticAtlasFiles([file]); return true; }
+    if (tab === 'dynamic' && dynamicAtlasPasteMode) { ingestDynamicAtlasFiles([file]); return true; }
+    return false;
+  };
+}
+
 /* ============================== 启动 ============================== */
 bindStatic();
+bindAtlasStateUI();
+renderStaticAtlasPicker();
+renderDynamicAtlasPicker();
 buildAnimCards();
 buildSoundCards();
 buildTabs();
@@ -2956,6 +3280,5 @@ refresh();
 loadInfo();
 requestAnimationFrame(tick);
 </script>
-<script src="/atlas.js"></script>
 </body>
 </html>
