@@ -1,0 +1,100 @@
+{
+  "name": "肖战 · 白衣舞台",
+  "version": 1,
+  "canvas": {
+    "width": 180,
+    "height": 200
+  },
+  "hotspot": {
+    "x": 120,
+    "y": 106
+  },
+  "scale": 0.55,
+  "mirror": true,
+  "particles": true,
+  "follow": {
+    "x": 0,
+    "y": 0
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle/00.png",
+        "idle/01.png",
+        "idle/02.png",
+        "idle/03.png"
+      ],
+      "fps": 6,
+      "loop": true
+    },
+    "walk": {
+      "frames": [
+        "walk/00.png",
+        "walk/01.png",
+        "walk/02.png",
+        "walk/03.png",
+        "walk/04.png",
+        "walk/05.png",
+        "walk/06.png",
+        "walk/07.png"
+      ],
+      "fps": 12,
+      "loop": true
+    },
+    "run": {
+      "frames": [
+        "run/00.png",
+        "run/01.png",
+        "run/02.png",
+        "run/03.png",
+        "run/04.png",
+        "run/05.png",
+        "run/06.png",
+        "run/07.png"
+      ],
+      "fps": 16,
+      "loop": true
+    },
+    "click": {
+      "frames": [
+        "click/00.png",
+        "click/01.png",
+        "click/02.png",
+        "click/03.png",
+        "click/04.png"
+      ],
+      "fps": 18,
+      "loop": false
+    },
+    "roll": {
+      "frames": [
+        "roll/00.png",
+        "roll/01.png",
+        "roll/02.png",
+        "roll/03.png",
+        "roll/04.png"
+      ],
+      "fps": 14,
+      "loop": false
+    },
+    "nap": {
+      "frames": [
+        "nap/00.png",
+        "nap/01.png"
+      ],
+      "fps": 3,
+      "loop": true
+    },
+    "drag": {
+      "frames": [
+        "drag/00.png",
+        "drag/01.png",
+        "drag/02.png",
+        "drag/03.png"
+      ],
+      "fps": 8,
+      "loop": true
+    }
+  },
+  "sounds": {}
+}
