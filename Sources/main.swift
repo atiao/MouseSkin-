@@ -411,6 +411,28 @@ if let dir = argValue("--preview-pack"), let out = argValue("--preview-pack", 2)
 if cliArgs.contains("--matte") || cliArgs.contains("--matte-dir") {
     exit(VisionMatte.runCLI(cliArgs))
 }
+if cliArgs.contains("--help") || cliArgs.contains("-h") {
+    print("""
+    MouseSkin · MeowCursor 命令行用法
+      （无参数）                       启动桌面鼠标皮肤：会隐藏系统指针并接管绘制，菜单栏退出后恢复
+      --theme <素材包目录> [--sound]   以指定素材包启动 GUI（同样会接管指针）
+      --selftest                       运行内置自检
+      --snapshot <目录>                渲染应用图标 / 封面等快照
+      --export-cat-pack <目录>         导出内置矢量猫示例素材包
+      --pack-check <目录>              校验素材包 manifest 与帧文件
+      --preview-pack <目录> <输出png>  渲染素材包预览图
+      --matte <输入> <输出> [--feather N]   单张图片人像抠图
+      --matte-dir <目录> [--feather N]      批量抠图目录内 frame_XXX.png
+    提示：命令行批处理模式（--matte* / --snapshot / --pack-check / --preview-pack 等）不会接管系统鼠标指针。
+    """)
+    exit(0)
+}
+// 防误触：未知的 --xxx 参数（如 --help 拼错或随手探测）直接报错退出，绝不静默落入 GUI 接管系统指针
+let allowedGuiFlags: Set<String> = ["--theme", "--sound"]
+if let bad = cliArgs.dropFirst().first(where: { $0.hasPrefix("--") && !allowedGuiFlags.contains($0) }) {
+    FileHandle.standardError.write(Data("MeowCursor: 未知参数 \(bad)，已取消启动（避免误触发鼠标指针接管）。查看用法请运行 --help\n".utf8))
+    exit(2)
+}
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
