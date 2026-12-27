@@ -1,0 +1,168 @@
+{
+  "name": "肖战 · Q版表情指针",
+  "version": 1,
+  "skinType": "static",
+  "canvas": {
+    "width": 64,
+    "height": 64
+  },
+  "hotspot": {
+    "x": 32,
+    "y": 32
+  },
+  "scale": 1,
+  "mirror": true,
+  "particles": false,
+  "follow": {
+    "x": 0,
+    "y": 0
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "idle/00.png"
+      ],
+      "fps": 1,
+      "loop": true
+    }
+  },
+  "sounds": {},
+  "atlasStates": {
+    "win-normal-select": {
+      "name": "普通选择",
+      "animKey": "idle",
+      "skinType": "static",
+      "frames": [
+        "states/win-normal-select/00.png"
+      ]
+    },
+    "win-link-select": {
+      "name": "链接选择",
+      "animKey": "click",
+      "skinType": "static",
+      "frames": [
+        "states/win-link-select/00.png"
+      ]
+    },
+    "win-text-select": {
+      "name": "文本选择",
+      "animKey": "idle",
+      "skinType": "static",
+      "frames": [
+        "states/win-text-select/00.png"
+      ]
+    },
+    "win-wait": {
+      "name": "等待",
+      "animKey": "nap",
+      "skinType": "static",
+      "frames": [
+        "states/win-wait/00.png"
+      ]
+    },
+    "win-background": {
+      "name": "后台工作",
+      "animKey": "drag",
+      "skinType": "static",
+      "frames": [
+        "states/win-background/00.png"
+      ]
+    },
+    "win-move": {
+      "name": "移动",
+      "animKey": "walk",
+      "skinType": "static",
+      "frames": [
+        "states/win-move/00.png"
+      ]
+    },
+    "win-sizehor": {
+      "name": "水平缩放",
+      "animKey": "run",
+      "skinType": "static",
+      "frames": [
+        "states/win-sizehor/00.png"
+      ]
+    },
+    "win-sizever": {
+      "name": "垂直缩放",
+      "animKey": "run",
+      "skinType": "static",
+      "frames": [
+        "states/win-sizever/00.png"
+      ]
+    },
+    "win-sizenwse": {
+      "name": "对角缩放 1",
+      "animKey": "run",
+      "skinType": "static",
+      "frames": [
+        "states/win-sizenwse/00.png"
+      ]
+    },
+    "win-sizenesw": {
+      "name": "对角缩放 2",
+      "animKey": "run",
+      "skinType": "static",
+      "frames": [
+        "states/win-sizenesw/00.png"
+      ]
+    },
+    "win-no": {
+      "name": "禁止",
+      "animKey": "roll",
+      "skinType": "static",
+      "frames": [
+        "states/win-no/00.png"
+      ]
+    },
+    "win-cross": {
+      "name": "精确选择",
+      "animKey": "click",
+      "skinType": "static",
+      "frames": [
+        "states/win-cross/00.png"
+      ]
+    },
+    "win-help": {
+      "name": "帮助选择",
+      "animKey": "nap",
+      "skinType": "static",
+      "frames": [
+        "states/win-help/00.png"
+      ]
+    },
+    "win-pen": {
+      "name": "手写 / 钢笔",
+      "animKey": "drag",
+      "skinType": "static",
+      "frames": [
+        "states/win-pen/00.png"
+      ]
+    },
+    "win-pin": {
+      "name": "位置选择",
+      "animKey": "click",
+      "skinType": "static",
+      "frames": [
+        "states/win-pin/00.png"
+      ]
+    },
+    "win-people": {
+      "name": "人员选择",
+      "animKey": "walk",
+      "skinType": "static",
+      "frames": [
+        "states/win-people/00.png"
+      ]
+    },
+    "win-up-arrow": {
+      "name": "备用选择",
+      "animKey": "idle",
+      "skinType": "static",
+      "frames": [
+        "states/win-up-arrow/00.png"
+      ]
+    }
+  }
+}
