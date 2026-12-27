@@ -474,6 +474,16 @@ code{font-family:var(--mono)}
 .sz-drop.has-frames .thumbs{justify-content:center}
 .sz-tools{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px}
 .sz-tools .btn{flex:1; min-width:118px}
+.sz-presets,.sz-hotspot{display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:11px}
+.sz-presets .flabel,.sz-hotspot .flabel{margin:0; flex:none}
+.sz-pill{
+  border:1px solid var(--line); background:#fff; color:var(--ink2); border-radius:999px;
+  padding:5px 12px; font-size:11.5px; font-family:inherit; font-weight:600; cursor:pointer;
+  transition:background .16s,border-color .16s,color .16s,box-shadow .16s;
+}
+.sz-pill:hover{border-color:var(--purple); color:var(--purple-d)}
+.sz-pill.active{background:var(--purple-s); border-color:var(--purple); color:var(--purple-d); box-shadow:0 2px 8px rgba(124,99,232,.12)}
+.sz-preset-tip{font-size:11px; color:var(--ink3); margin-left:auto}
 .sz-info{font-size:11.5px; color:var(--ink3); margin-top:8px; min-height:16px}
 .sz-stats{display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--ink2); margin-top:8px}
 .sz-stats code{background:var(--purple-s); color:var(--purple-d); padding:1px 6px; border-radius:6px; font-size:11px}
@@ -669,18 +679,25 @@ code{font-family:var(--mono)}
         <div class="thumbs" id="staticThumbWrap"></div>
       </div>
       <div class="sz-tools">
-        <button type="button" class="btn light sm" id="staticScreenGrab">截屏取图</button>
-        <button type="button" class="btn light sm" id="staticMatteToggle">智能抠图</button>
+        <button type="button" class="btn light sm" id="staticScreenGrab">截屏取图（自动缩放）</button>
+        <button type="button" class="btn light sm" id="staticMatteToggle">智能抠图（去背景）</button>
         <button type="button" class="btn-ghost sm" id="staticClearBtn" disabled>清空图片</button>
       </div>
       <div class="dz-msg" id="staticMsg"></div>
       <input type="file" id="staticFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" hidden>
-      <p class="hintline">上传首张图片会自动按图片尺寸填好画布与热点；单张图超过 1600px 会自动等比缩小，GIF 取首帧转为 PNG。</p>
+      <p class="hintline">上传 / 截屏 / ⌘V 粘贴后，都会自动等比缩放到下方「指针尺寸」（默认最长边 64pt、2x 高清），不使用原图尺寸；GIF 取首帧转为 PNG。抠图在高分辨率原图上运算后再缩回，保证精度。</p>
     </div>
 
     <!-- 2 指针参数 -->
     <div class="card">
       <div class="sec-head"><span class="sec-num">2</span><h2>指针参数</h2><span class="sec-sub">与动态皮肤一致的基础配置</span></div>
+      <div class="sz-presets" id="staticSizePresets">
+        <span class="flabel">指针尺寸预设</span>
+        <button type="button" class="sz-pill" data-size="48" title="最长边 48pt（2x = 96px）">小 · 48pt</button>
+        <button type="button" class="sz-pill active" data-size="64" title="最长边 64pt（2x = 128px）">标准 · 64pt</button>
+        <button type="button" class="sz-pill" data-size="96" title="最长边 96pt（2x = 192px）">大 · 96pt</button>
+        <span class="sz-preset-tip">上传与截屏自动缩放到该尺寸，不使用原图</span>
+      </div>
       <div class="fgrid">
         <label class="field span2"><span class="flabel">素材包名称</span><input id="s-name" type="text" maxlength="60" placeholder="例如：樱花静态指针"></label>
         <label class="field span2"><span class="flabel">素材包标识 <em>slug</em></span><input id="s-slug" type="text" maxlength="41" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="my-static-cursor"></label>
@@ -701,6 +718,12 @@ code{font-family:var(--mono)}
             <span class="stext"><b>叠加点击粒子</b><small>点击时叠加星火粒子（引擎内置绘制）</small></span>
           </label>
         </div>
+      </div>
+      <div class="sz-hotspot" id="staticHotspotPresets">
+        <span class="flabel">热点快捷位置</span>
+        <button type="button" class="btn-ghost sm" data-hot="topleft">左上尖端</button>
+        <button type="button" class="btn-ghost sm" data-hot="center">中心</button>
+        <button type="button" class="btn-ghost sm" data-hot="bottom">底部居中</button>
       </div>
       <p class="hintline">热点是鼠标真正“命中”的位置，预览中的粉色准星就是热点；画布虚线框表示图片绘制范围。</p>
     </div>
@@ -2411,10 +2434,12 @@ function randomStaticSlug() {
   const s = Math.random().toString(36).slice(2, 6).replace(/[^a-z0-9]/g, '0');
   return 'static-' + (s.length >= 3 ? s : 'new');
 }
+const STATIC_PIXEL_SCALE = 2; // 2x 高清，画布单位为逻辑点
 const staticState = {
   name: '', slug: randomStaticSlug(),
-  canvas: { width: 240, height: 200 }, canvasTouched: false,
-  hotspot: { x: 120, y: 172 }, scale: 1, mirror: true, particles: false,
+  sizePreset: 64, maxSide: 64,   // 默认最长边 64pt（=128px），绝不使用原图尺寸
+  canvas: { width: 64, height: 64 }, canvasTouched: false,
+  hotspot: { x: 32, y: 32 }, scale: 1, mirror: true, particles: false,
   follow: { x: 0, y: 0 }, frame: null, matteCompare: false, saving: false,
 };
 const staticMatteUndoStack = [];
@@ -2453,13 +2478,41 @@ function syncStaticCanvasInputs() {
   $s('s-hx').value = fmtNum(staticState.hotspot.x);
   $s('s-hy').value = fmtNum(staticState.hotspot.y);
 }
+function staticTargetCanvas(w, h, maxSide) {
+  const maxPixel = Math.max(64, Math.round(maxSide * STATIC_PIXEL_SCALE));
+  const scale = Math.min(1, maxPixel / Math.max(1, Math.max(w, h)));
+  const cw = clamp(Math.round(w * scale / STATIC_PIXEL_SCALE), 32, 512);
+  const ch = clamp(Math.round(h * scale / STATIC_PIXEL_SCALE), 32, 512);
+  return { cw, ch, pxW: cw * STATIC_PIXEL_SCALE, pxH: ch * STATIC_PIXEL_SCALE };
+}
+async function resizedStaticDataURL(img, w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const cx = c.getContext('2d'); cx.imageSmoothingQuality = 'high';
+  cx.drawImage(img, 0, 0, w, h);
+  return c.toDataURL('image/png');
+}
+async function normalizeStaticRecord(rec, maxSide) {
+  const { cw, ch, pxW, pxH } = staticTargetCanvas(rec.w, rec.h, maxSide);
+  const hiDataURL = rec.hiDataURL || rec.dataURL;
+  const hiImg = rec.hiImg || rec.img;
+  let dataURL = rec.dataURL, img = rec.img;
+  if (rec.w !== pxW || rec.h !== pxH || !/^data:image\/png/.test(dataURL)) {
+    dataURL = await resizedStaticDataURL(rec.img, pxW, pxH);
+    img = await loadImage(dataURL);
+  }
+  return {
+    ...rec, w: pxW, h: pxH, dataURL, img,
+    hiDataURL, hiImg, canvas: { width: cw, height: ch },
+  };
+}
 function autoCanvasFromStaticFrame(fr) {
   if (staticState.canvasTouched) return;
-  const w = clamp(Math.round(fr.w), 32, 2048), h = clamp(Math.round(fr.h), 32, 2048);
-  staticState.canvas.width = w;
-  staticState.canvas.height = h;
-  staticState.hotspot.x = Math.round(w / 2);
-  staticState.hotspot.y = Math.round(h * 0.86);
+  const cw = fr.canvas?.width || clamp(Math.round(fr.w / STATIC_PIXEL_SCALE), 32, 512);
+  const ch = fr.canvas?.height || clamp(Math.round(fr.h / STATIC_PIXEL_SCALE), 32, 512);
+  staticState.canvas.width = cw;
+  staticState.canvas.height = ch;
+  staticState.hotspot.x = Math.round(cw / 2);
+  staticState.hotspot.y = Math.round(ch / 2);
   syncStaticCanvasInputs();
 }
 function renderStaticThumb() {
@@ -2480,15 +2533,18 @@ async function ingestStaticFiles(fileList) {
   if (!files.length) return;
   const imgs = files.filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
   if (!imgs.length) { setStaticMsg('这些文件不是图片，请选择 PNG / JPG / WebP / GIF 图片', 'err'); return; }
-  let rec;
-  try { rec = await fileToFrame(imgs[0]); }
+  let raw, rec;
+  try {
+    raw = await fileToFrame(imgs[0]);
+    rec = await normalizeStaticRecord(raw, staticState.maxSide);
+  }
   catch (e) { setStaticMsg('无法解码图片：' + e.message, 'err'); return; }
   staticState.frame = rec;
   staticMatteUndoStack.length = 0;
   staticState.matteCompare = false;
   if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
-  setStaticMsg(`已载入「${rec.name}」 · ${rec.w}×${rec.h}${imgs.length > 1 ? '（静态皮肤只取第一张）' : ''}`, 'ok');
-  setStaticPvStatus('单帧已就绪，可调节热点或进行智能抠图', 'ok');
+  setStaticMsg(`已载入「${rec.name}」 · 原图 ${raw.w}×${raw.h} → 指针 ${rec.w}×${rec.h}（画布 ${rec.canvas.width}×${rec.canvas.height}pt）${imgs.length > 1 ? ' · 只取第一张' : ''}`, 'ok');
+  setStaticPvStatus('已自动缩放到合理指针尺寸，可调热点、智能抠图或截屏取图', 'ok');
   renderStaticThumb();
   refreshStatic();
   drawStaticPreview();
@@ -2610,34 +2666,46 @@ async function applyStaticMatte() {
   const undo = { dataURL: fr.dataURL, img: fr.img, origImg: fr.origImg, origDataURL: fr.origDataURL };
   staticMatteUndoStack.push(undo);
   if (staticMatteUndoStack.length > 5) staticMatteUndoStack.shift();
+  if (!fr.origImg) { fr.origImg = fr.img; fr.origDataURL = fr.dataURL; }
+  const hiDataURL = fr.hiDataURL || fr.dataURL;
+  const hiImg = fr.hiImg || fr.img;
   $s('staticMatteApply').disabled = true;
-  let result = null, visionError = '';
+  let resultHi = null, visionError = '';
   if (opts.useVision) {
     try {
       setStaticPvStatus('正在用本地 Vision 人像 AI 抠图…');
       const res = await fetch('/api/matte', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ images: [fr.dataURL], feather: opts.feather }),
+        body: JSON.stringify({ images: [hiDataURL], feather: opts.feather }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
       const skipped = Array.isArray(data.skippedIndices) ? data.skippedIndices : [];
-      if (!skipped.includes(0) && data.images && data.images[0]) result = data.images[0];
+      if (!skipped.includes(0) && data.images && data.images[0]) resultHi = data.images[0];
     } catch (e) { visionError = e.message || String(e); }
   }
-  if (!result) {
+  if (!resultHi) {
     setStaticPvStatus('正在颜色键控抠图…');
-    try { result = matteImageData(fr.img, opts); }
+    try { resultHi = matteImageData(hiImg, opts); }
     catch (e) { setStaticPvStatus('抠图失败：' + e.message, 'err'); refreshStatic(); return; }
   }
-  if (!fr.origImg) { fr.origImg = fr.img; fr.origDataURL = fr.dataURL; }
-  fr.dataURL = result;
-  fr.img = await loadImage(result);
+  try {
+    const resultImg = await loadImage(resultHi);
+    const hiRec = { dataURL: resultHi, img: resultImg, w: resultImg.naturalWidth, h: resultImg.naturalHeight };
+    const norm = await normalizeStaticRecord(hiRec, staticState.maxSide);
+    fr.dataURL = norm.dataURL;
+    fr.img = norm.img;
+    fr.w = norm.w; fr.h = norm.h; fr.canvas = norm.canvas;
+    if (!staticState.canvasTouched) autoCanvasFromStaticFrame(fr);
+  } catch (e) {
+    setStaticPvStatus('缩放抠图结果失败：' + e.message, 'err');
+    refreshStatic(); return;
+  }
   renderStaticThumb();
   refreshStatic();
   drawStaticPreview();
   const warn = visionError ? `（Vision 不可用，已回退颜色模式：${visionError.slice(0, 60)}）` : '';
-  setStaticPvStatus(`已抠图完成，可点「原图对比」或「撤销上次」${warn}`, 'ok');
+  setStaticPvStatus(`已抠图完成并缩放到 ${fr.w}×${fr.h}，可点「原图对比」或「撤销上次」${warn}`, 'ok');
 }
 function undoStaticMatte() {
   const u = staticMatteUndoStack.pop();
@@ -2651,8 +2719,9 @@ function undoStaticMatte() {
   setStaticPvStatus('已撤销上次抠图，恢复原图', 'ok');
 }
 async function staticScreenGrab() {
-  const rec = await captureScreen(setStaticPvStatus);
-  if (!rec) return;
+  const raw = await captureScreen(setStaticPvStatus);
+  if (!raw) return;
+  const rec = await normalizeStaticRecord(raw, staticState.maxSide);
   staticState.frame = rec;
   staticMatteUndoStack.length = 0;
   staticState.matteCompare = false;
@@ -2660,7 +2729,7 @@ async function staticScreenGrab() {
   renderStaticThumb();
   refreshStatic();
   drawStaticPreview();
-  setStaticPvStatus('已截取屏幕并设为静态皮肤单帧', 'ok');
+  setStaticPvStatus(`已截取屏幕并缩放到 ${rec.w}×${rec.h}（画布 ${rec.canvas.width}×${rec.canvas.height}pt）`, 'ok');
 }
 async function handleStaticSave() {
   const errs = staticValidate();
@@ -2756,6 +2825,50 @@ function bindStatic() {
   numField('s-fy', () => staticState.follow.y, v => { staticState.follow.y = v; }, { min: -400, max: 400, int: true });
   $s('s-mirror').addEventListener('change', e => { staticState.mirror = e.target.checked; });
   $s('s-particles').addEventListener('change', e => { staticState.particles = e.target.checked; });
+
+  $s('staticSizePresets').addEventListener('click', e => {
+    const btn = e.target.closest('.sz-pill');
+    if (!btn) return;
+    const size = Number(btn.dataset.size);
+    if (!size || size === staticState.maxSide) return;
+    staticState.sizePreset = size;
+    staticState.maxSide = size;
+    [...$s('staticSizePresets').querySelectorAll('.sz-pill')].forEach(p => p.classList.toggle('active', p === btn));
+    const fr = staticState.frame;
+    if (fr && fr.hiImg) {
+      const raw = {
+        name: fr.name, dataURL: fr.hiDataURL, img: fr.hiImg,
+        w: fr.hiImg.naturalWidth, h: fr.hiImg.naturalHeight,
+      };
+      normalizeStaticRecord(raw, size).then(rec => {
+        staticState.frame = rec;
+        staticMatteUndoStack.length = 0;
+        staticState.matteCompare = false;
+        staticState.canvasTouched = false;
+        autoCanvasFromStaticFrame(rec);
+        renderStaticThumb(); refreshStatic(); drawStaticPreview();
+        setStaticPvStatus(`已按 ${size}pt 重新缩放（${rec.w}×${rec.h}px，画布 ${rec.canvas.width}×${rec.canvas.height}pt）；如需去背景请重新点「智能抠图」`, 'ok');
+      }).catch(err => setStaticPvStatus('重新缩放失败：' + err.message, 'err'));
+    } else {
+      setStaticPvStatus(`指针尺寸已设为 ${size}pt，上传或截屏时自动按此尺寸缩放`);
+    }
+  });
+  $s('staticHotspotPresets').addEventListener('click', e => {
+    const btn = e.target.closest('[data-hot]');
+    if (!btn) return;
+    const cw = staticState.canvas.width, ch = staticState.canvas.height;
+    const map = {
+      topleft: [0, 0],
+      center: [Math.round(cw / 2), Math.round(ch / 2)],
+      bottom: [Math.round(cw / 2), ch],
+    };
+    const p = map[btn.dataset.hot] || map.center;
+    staticState.hotspot.x = p[0];
+    staticState.hotspot.y = p[1];
+    syncStaticCanvasInputs();
+    drawStaticPreview();
+    setStaticPvStatus(`热点已设为 ${btn.textContent.trim()} (${p[0]}, ${p[1]})`, 'ok');
+  });
 
   staticDropzone.addEventListener('click', () => staticFileInput.click());
   staticDropzone.addEventListener('keydown', e => {
