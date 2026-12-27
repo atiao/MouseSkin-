@@ -302,6 +302,36 @@ code{font-family:var(--mono)}
 .stage-legend{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:11px; color:var(--ink3); margin-top:7px}
 .hot-dot{display:inline-block; width:8px; height:8px; border-radius:50%; border:2px solid var(--pink); margin-right:4px; vertical-align:-1px}
 
+/* ---------- sidebar: preview tools ---------- */
+.pv-tools{margin-top:12px; border-top:1px dashed var(--line); padding-top:11px}
+.pv-tool-row{display:flex; gap:7px; flex-wrap:wrap}
+.tool-btn{
+  flex:1; min-width:105px; padding:8px 10px; border-radius:10px; border:1px solid var(--line);
+  background:#fbfaff; color:var(--ink2); font-size:12px; font-weight:700; cursor:pointer;
+  font-family:inherit; transition:all .15s; white-space:nowrap;
+}
+.tool-btn:hover:not(:disabled){border-color:#cfc3fb; color:var(--purple-d); background:var(--purple-s)}
+.tool-btn.active{background:var(--purple); border-color:var(--purple); color:#fff; box-shadow:0 4px 12px rgba(124,99,232,.26)}
+.tool-btn:disabled{opacity:.45; cursor:not-allowed}
+.pv-panel{margin-top:10px; padding:11px 12px; border-radius:12px; background:#fbfaff; border:1px solid var(--line)}
+.pv-panel-head{display:flex; align-items:center; justify-content:space-between; gap:8px}
+.pv-panel-head b{font-size:12.5px}
+.pv-tip{font-size:11px; color:var(--ink3); line-height:1.6; margin:4px 0 8px}
+.pv-opts{display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; align-items:center; margin-bottom:10px}
+.pv-range{display:flex; flex-direction:column; gap:2px; font-size:11.5px; color:var(--ink2)}
+.pv-range span{display:flex; justify-content:space-between}
+.pv-range b{color:var(--purple-d)}
+.pv-range input[type=range]{width:100%; accent-color:var(--purple)}
+.pv-scope{font-size:11.5px; color:var(--ink2); display:flex; align-items:center; gap:6px}
+.pv-scope select{
+  border:1px solid var(--line); border-radius:8px; padding:4px 6px; font-size:11.5px;
+  font-family:inherit; background:#fff; color:var(--ink); outline:none; min-width:0; flex:1;
+}
+.pv-panel-actions{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+.pv-status{font-size:11px; color:var(--ink3); line-height:1.55; margin-top:8px; min-height:16px}
+.pv-status.ok{color:#23805a}
+.pv-status.err{color:#b03a36}
+
 /* ---------- sidebar: save ---------- */
 .save-sum{font-size:12px; color:var(--ink2); margin:0 0 10px; line-height:1.6; word-break:break-all}
 .issues{font-size:12px; border-radius:12px; padding:9px 12px; margin-bottom:12px; line-height:1.65}
@@ -477,6 +507,31 @@ code{font-family:var(--mono)}
         <span>虚线框 = 画布 canvas</span>
         <span><i class="hot-dot"></i>准星 = 热点 hotspot（指针命中处）</span>
       </div>
+      <div class="pv-tools">
+        <div class="pv-tool-row">
+          <button type="button" class="tool-btn" id="matteToggle">智能抠图</button>
+          <button type="button" class="tool-btn" id="screenGrab">截屏取图</button>
+        </div>
+        <div class="pv-tool-row" style="margin-top:7px">
+          <button type="button" class="tool-btn" id="previewShot">预览截图</button>
+          <button type="button" class="tool-btn" id="stateSheet">状态总览图</button>
+        </div>
+        <div class="pv-panel" id="mattePanel" hidden>
+          <div class="pv-panel-head"><b>本地智能抠图（去背景）</b><button type="button" class="btn-ghost sm" id="matteUndo" disabled>撤销上次</button></div>
+          <p class="pv-tip">从四边采样背景色并向外泛洪，自动识别并保留中心主体（脸 / 浅色衣服 / 深色头发），适合纯色或简单背景；复杂舞台灯光可调高容差。处理后的透明帧直接同步到缩略图与预览。</p>
+          <div class="pv-opts">
+            <label class="pv-range"><span>容差 <b id="matteTolVal">30</b></span><input type="range" id="matteTol" min="8" max="120" step="1" value="30"></label>
+            <label class="pv-range"><span>羽化 <b id="matteFeatherVal">1</b> px</span><input type="range" id="matteFeather" min="0" max="6" step="1" value="1"></label>
+            <label class="chk"><input type="checkbox" id="matteProtect" checked> 保护中心主体</label>
+            <label class="pv-scope">范围 <select id="matteScope"><option value="frame">当前帧</option><option value="state">当前状态</option><option value="all" selected>全部帧</option></select></label>
+          </div>
+          <div class="pv-panel-actions">
+            <button type="button" class="btn light sm" id="matteApply">开始抠图</button>
+            <button type="button" class="tool-btn" id="matteCompare" style="flex:none">原图对比</button>
+          </div>
+        </div>
+        <div class="pv-status" id="pvStatus">截屏取图可选屏幕/窗口，或按 ⌘⇧4 截图后 ⌘V 直接粘贴为帧</div>
+      </div>
     </div>
 
     <!-- 生成 -->
@@ -554,11 +609,13 @@ const state = {
   sounds: Object.fromEntries(SOUND_KEYS.map(k => [k, null])),
   previewKey: 'idle',
   playing: true,
+  matteCompare: false,
 };
 let saving = false;
 let playbackStart = performance.now();
 let frozenNow = playbackStart;
 let dragThumb = null;
+let currentFrameIdx = 0;
 
 /* ============================== 小工具 ============================== */
 const $ = (s, r = document) => r.querySelector(s);
@@ -1187,6 +1244,15 @@ function refresh() {
     issuesEl.innerHTML = '校验通过，可以生成素材包';
   }
   saveBtn.disabled = !!saving || errs.length > 0;
+  const noFrames = total === 0;
+  ['#matteApply', '#previewShot', '#stateSheet'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) el.disabled = noFrames;
+  });
+  $('#matteUndo').disabled = matteUndoStack.length === 0;
+  const cmpBtn = $('#matteCompare');
+  cmpBtn.classList.toggle('active', state.matteCompare);
+  cmpBtn.textContent = state.matteCompare ? '查看抠图' : '原图对比';
 }
 
 /* ============================== 基础表单绑定 ============================== */
@@ -1285,6 +1351,8 @@ function drawPreview(now) {
     else idx = Math.min(n - 1, Math.floor(elapsed * fps));
   }
 
+  currentFrameIdx = idx;
+
   const cw = clamp(Number(state.canvas.width) || 240, 32, 2048);
   const ch = clamp(Number(state.canvas.height) || 200, 32, 2048);
   const pad = 20;
@@ -1304,7 +1372,7 @@ function drawPreview(now) {
 
   // 当前帧
   const fr = a.frames[idx];
-  const img = fr && fr.img;
+  const img = fr && (state.matteCompare && fr.origImg ? fr.origImg : fr.img);
   if (img) {
     ctx.save();
     ctx.shadowColor = 'rgba(70,50,130,.22)';
@@ -1574,6 +1642,407 @@ function renderPacks(packs) {
     packsList.appendChild(item);
   }
 }
+
+/* ============================== 实时预览：抠图 / 截图 ============================== */
+const matteUndoStack = [];
+const pvStatus = $('#pvStatus');
+function setPvStatus(text, kind) {
+  pvStatus.textContent = text || '';
+  pvStatus.className = 'pv-status' + (kind ? ' ' + kind : '');
+}
+
+function colorBuckets(samples, limit) {
+  if (!samples.length) return [];
+  const buckets = new Map();
+  for (const smp of samples) {
+    const r = smp[0], g = smp[1], b = smp[2];
+    const key = (r >> 5) + ',' + (g >> 5) + ',' + (b >> 5);
+    let e = buckets.get(key);
+    if (!e) { e = { n: 0, r: 0, g: 0, b: 0 }; buckets.set(key, e); }
+    e.n++; e.r += r; e.g += g; e.b += b;
+  }
+  return Array.from(buckets.values()).sort((a, b) => b.n - a.n).slice(0, limit)
+    .map(e => ({ r: e.r / e.n, g: e.g / e.n, b: e.b / e.n }));
+}
+
+function borderSeeds(d, w, h) {
+  const samples = [];
+  const stepX = Math.max(1, Math.floor(w / 40));
+  const stepY = Math.max(1, Math.floor(h / 40));
+  const band = Math.max(2, Math.round(Math.min(w, h) * 0.015));
+  const add = (x, y) => {
+    const i = (y * w + x) * 4;
+    if (d[i + 3] < 30) return;
+    samples.push([d[i], d[i + 1], d[i + 2]]);
+  };
+  for (let x = 0; x < w; x += stepX) { for (let b = 0; b < band; b++) { add(x, b); add(x, h - 1 - b); } }
+  for (let y = 0; y < h; y += stepY) { for (let b = 0; b < band; b++) { add(b, y); add(w - 1 - b, y); } }
+  const seeds = colorBuckets(samples, 8);
+  return seeds.length ? seeds : [{ r: d[0], g: d[1], b: d[2] }];
+}
+
+function subjectSeeds(d, w, h, bgSeeds) {
+  const samples = [];
+  const stepX = Math.max(1, Math.floor(w / 60));
+  const stepY = Math.max(1, Math.floor(h / 60));
+  for (let y = Math.round(h * 0.08); y < Math.round(h * 0.88); y += stepY) {
+    for (let x = Math.round(w * 0.18); x < Math.round(w * 0.82); x += stepX) {
+      const nx = (x / w - 0.5) / 0.42, ny = (y / h - 0.45) / 0.44;
+      if (nx * nx + ny * ny >= 1) continue;
+      const i = (y * w + x) * 4;
+      if (d[i + 3] < 30) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      // 排除明显的红色舞台/背景色，只保留主体（白西装、肤色、深色头发）
+      if (r - Math.max(g, b) > 45 && g < 110) continue;
+      samples.push([r, g, b]);
+    }
+  }
+  return colorBuckets(samples, 4).filter(smp => {
+    for (let i = 0; i < bgSeeds.length; i++) {
+      const b = bgSeeds[i];
+      const dr = (smp.r - b.r) * 0.9, dg = smp.g - b.g, db = smp.b - b.b;
+      if (Math.sqrt(dr * dr + dg * dg + db * db) <= 18) return false;
+    }
+    return true;
+  });
+}
+
+function matteImageData(img, opts) {
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const ws = Math.min(1, 720 / Math.max(W, H));
+  const w = Math.max(24, Math.round(W * ws)), h = Math.max(24, Math.round(H * ws));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0, w, h);
+  const id = ctx.getImageData(0, 0, w, h);
+  const d = id.data;
+  const bgSeeds = borderSeeds(d, w, h);
+  const fgSeeds = subjectSeeds(d, w, h, bgSeeds);
+  const tol = Math.max(8, Number(opts.tolerance) || 38);
+  const feather = Math.max(0, Number(opts.feather) || 0);
+  const protect = !!opts.protect;
+
+  const minDist = (p, list) => {
+    const i = p * 4;
+    let best = Infinity;
+    for (let k = 0; k < list.length; k++) {
+      const s = list[k];
+      const dr = (d[i] - s.r) * 0.9, dg = d[i + 1] - s.g, db = d[i + 2] - s.b;
+      const dd = Math.sqrt(dr * dr + dg * dg + db * db);
+      if (dd < best) best = dd;
+    }
+    return best;
+  };
+  const inProtect = (x, y) => {
+    const nx = (x / w - 0.5) / 0.42, ny = (y / h - 0.45) / 0.44;
+    return nx * nx + ny * ny < 1;
+  };
+  const bg = new Uint8Array(w * h);
+  const q = new Int32Array(w * h);
+  let head = 0, tail = 0;
+  const mark = (x, y, prevP, isBorder) => {
+    const p = y * w + x;
+    if (bg[p]) return;
+    const i = p * 4;
+    if (isBorder || d[i + 3] < 20) { bg[p] = 1; q[tail++] = p; return; }
+    // 与中心主体颜色接近的像素一律保留，避免把脸、白发、深色头发误抠掉
+    if (protect && fgSeeds.length && minDist(p, fgSeeds) <= 34) return;
+    const limit = protect && inProtect(x, y) ? tol * 0.65 : tol;
+    if (minDist(p, bgSeeds) <= limit) { bg[p] = 1; q[tail++] = p; return; }
+    if (prevP >= 0) {
+      const j = prevP * 4;
+      const dr = d[i] - d[j], dg = d[i + 1] - d[j + 1], db = d[i + 2] - d[j + 2];
+      if (Math.sqrt(dr * dr + dg * dg + db * db) <= Math.max(3, tol * 0.22)) { bg[p] = 1; q[tail++] = p; }
+    }
+  };
+  const ring = Math.max(1, Math.round(Math.min(w, h) * 0.006));
+  for (let x = 0; x < w; x++) {
+    for (let b = 0; b < ring; b++) { mark(x, b, -1, true); mark(x, h - 1 - b, -1, true); }
+  }
+  for (let y = 0; y < h; y++) {
+    for (let b = 0; b < ring; b++) { mark(b, y, -1, true); mark(w - 1 - b, y, -1, true); }
+  }
+  while (head < tail) {
+    const p = q[head++], x = p % w, y = (p - x) / w;
+    if (x > 0) mark(x - 1, y, p, false);
+    if (x + 1 < w) mark(x + 1, y, p, false);
+    if (y > 0) mark(x, y - 1, p, false);
+    if (y + 1 < h) mark(x, y + 1, p, false);
+  }
+
+  // 仅保留最大前景连通块（去掉孤立杂点）
+  const fgSeen = new Uint8Array(w * h);
+  let best = [];
+  for (let p = 0; p < w * h; p++) {
+    if (bg[p] || fgSeen[p]) continue;
+    let t = 0; q[t++] = p; fgSeen[p] = 1; const comp = [];
+    for (let hh = 0; hh < t; hh++) {
+      const cur = q[hh]; comp.push(cur);
+      const cx = cur % w, cy = (cur - cx) / w;
+      const nb = [];
+      if (cx > 0) nb.push(cur - 1);
+      if (cx + 1 < w) nb.push(cur + 1);
+      if (cy > 0) nb.push(cur - w);
+      if (cy + 1 < h) nb.push(cur + w);
+      for (let k = 0; k < nb.length; k++) {
+        const n = nb[k];
+        if (!bg[n] && !fgSeen[n]) { fgSeen[n] = 1; q[t++] = n; }
+      }
+    }
+    if (comp.length > best.length) best = comp;
+  }
+  const keep = new Uint8Array(w * h);
+  for (let i = 0; i < best.length; i++) keep[best[i]] = 1;
+
+  // 软边 alpha + 可选羽化
+  const alpha = new Uint8Array(w * h);
+  for (let p = 0; p < w * h; p++) {
+    if (bg[p] || !keep[p]) { alpha[p] = 0; continue; }
+    let a = d[p * 4 + 3];
+    if (feather > 0 && !(protect && fgSeeds.length && minDist(p, fgSeeds) <= 38)) {
+      const dist = minDist(p, bgSeeds);
+      if (dist < tol * 1.2) {
+        const soft = clamp((dist - tol * 0.55) / Math.max(1, tol * 0.65), 0, 1);
+        a = Math.round(a * soft);
+      }
+    }
+    alpha[p] = a;
+  }
+  if (feather > 0) {
+    const blur = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        let sum = 0, cnt = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < w && ny >= 0 && ny < h) { sum += alpha[ny * w + nx]; cnt++; }
+        }
+        blur[p] = Math.round(sum / cnt);
+      }
+    }
+    alpha.set(blur);
+  }
+  for (let p = 0; p < w * h; p++) d[p * 4 + 3] = alpha[p];
+  ctx.putImageData(id, 0, 0);
+
+  const full = document.createElement('canvas'); full.width = W; full.height = H;
+  const fctx = full.getContext('2d');
+  fctx.imageSmoothingQuality = 'high';
+  fctx.drawImage(c, 0, 0, W, H);
+  return full.toDataURL('image/png');
+}
+
+async function applyMatte() {
+  const opts = {
+    tolerance: Number($('#matteTol').value) || 38,
+    feather: Number($('#matteFeather').value) || 0,
+    protect: $('#matteProtect').checked,
+    scope: $('#matteScope').value,
+  };
+  const key = state.previewKey;
+  const r = resolveAnim(key);
+  const targets = [];
+  if (opts.scope === 'frame') {
+    if (r) targets.push({ key: r.key, idx: currentFrameIdx });
+  } else if (opts.scope === 'state') {
+    if (r) for (let i = 0; i < state.anims[r.key].frames.length; i++) targets.push({ key: r.key, idx: i });
+  } else {
+    for (const def of ANIM_DEFS) for (let i = 0; i < state.anims[def.key].frames.length; i++) targets.push({ key: def.key, idx: i });
+  }
+  if (!targets.length) { setPvStatus('没有可处理的图片帧', 'err'); return; }
+  const undo = [];
+  for (const t of targets) {
+    const fr = state.anims[t.key].frames[t.idx];
+    if (!fr) continue;
+    undo.push({ key: t.key, idx: t.idx, dataURL: fr.dataURL, img: fr.img, origImg: fr.origImg, origDataURL: fr.origDataURL });
+  }
+  matteUndoStack.push(undo);
+  if (matteUndoStack.length > 5) matteUndoStack.shift();
+  $('#matteUndo').disabled = false;
+  $('#matteApply').disabled = true;
+  let done = 0;
+  for (const u of undo) {
+    const fr = state.anims[u.key].frames[u.idx];
+    try {
+      const dataURL = matteImageData(fr.img, opts);
+      const img = await loadImage(dataURL);
+      if (!fr.origImg) { fr.origImg = fr.img; fr.origDataURL = fr.dataURL; }
+      fr.dataURL = dataURL;
+      fr.img = img;
+      done++;
+    } catch (e) { /* 单帧失败跳过 */ }
+    renderThumbs(u.key);
+    setPvStatus(`正在抠图… ${done}/${undo.length}`);
+    await new Promise(res => setTimeout(res, 0));
+  }
+  refresh();
+  playbackStart = performance.now();
+  setPvStatus(`已抠图 ${done} 帧（容差 ${opts.tolerance}${opts.protect ? ' · 保护主体' : ''}），可点「原图对比」或「撤销上次」`, done ? 'ok' : 'err');
+}
+
+function undoMatte() {
+  const undo = matteUndoStack.pop();
+  if (!undo) return;
+  const touched = new Set();
+  for (const u of undo) {
+    const fr = state.anims[u.key].frames[u.idx];
+    if (!fr) continue;
+    fr.dataURL = u.dataURL;
+    fr.img = u.img;
+    fr.origImg = u.origImg;
+    fr.origDataURL = u.origDataURL;
+    touched.add(u.key);
+  }
+  touched.forEach(renderThumbs);
+  state.matteCompare = false;
+  refresh();
+  playbackStart = performance.now();
+  setPvStatus(`已撤销上次抠图（恢复 ${undo.length} 帧）`, 'ok');
+}
+
+async function screenGrab() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+    setPvStatus('当前环境不支持自动截屏；请按 ⌘⇧4 截图后按 ⌘V 粘贴', 'err');
+    return;
+  }
+  setPvStatus('等待选择屏幕或窗口…');
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: false });
+    const video = document.createElement('video');
+    video.srcObject = stream; video.muted = true;
+    await video.play();
+    await new Promise(res => setTimeout(res, 180));
+    const c = document.createElement('canvas');
+    c.width = video.videoWidth || 1280; c.height = video.videoHeight || 720;
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    stream.getTracks().forEach(t => t.stop());
+    const dataURL = c.toDataURL('image/png');
+    const img = await loadImage(dataURL);
+    const key = state.previewKey;
+    const rec = { dataURL, name: `screen-${Date.now()}.png`, w: c.width, h: c.height, img };
+    state.anims[key].frames.push(rec);
+    if (!state.canvasTouched) autoCanvasFromFrame(rec);
+    renderThumbs(key); refresh();
+    playbackStart = performance.now();
+    setPvStatus(`已截取屏幕并加入「${labelOf(key)}」第 ${state.anims[key].frames.length} 帧`, 'ok');
+  } catch (e) {
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    setPvStatus('已取消截屏或权限被拒；也可按 ⌘⇧4 截图后 ⌘V 粘贴', 'err');
+  }
+}
+
+function drawChecker(ctx, ox, oy, w, h, size) {
+  ctx.save();
+  ctx.fillStyle = '#fbfaff'; ctx.fillRect(ox, oy, w, h);
+  ctx.fillStyle = '#f0ecfb';
+  for (let y = oy; y < oy + h; y += size) {
+    for (let x = ox; x < ox + w; x += size) {
+      if ((Math.round((x - ox) / size) + Math.round((y - oy) / size)) % 2 === 0) {
+        ctx.fillRect(x, y, Math.min(size, ox + w - x), Math.min(size, oy + h - y));
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function downloadCanvas(canvas, filename) {
+  const a = document.createElement('a');
+  a.href = canvas.toDataURL('image/png');
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+function exportPreviewShot() {
+  const r = resolveAnim(state.previewKey);
+  if (!r) { setPvStatus('先上传图片帧再导出截图', 'err'); return; }
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const barH = 42;
+  const out = document.createElement('canvas');
+  out.width = stageCanvas.width;
+  out.height = stageCanvas.height + barH * dpr;
+  const ctx = out.getContext('2d');
+  drawChecker(ctx, 0, 0, out.width, stageCanvas.height, 20 * dpr);
+  ctx.drawImage(stageCanvas, 0, 0);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, stageCanvas.height, out.width, barH * dpr);
+  ctx.fillStyle = '#e9e3fb'; ctx.fillRect(0, stageCanvas.height, out.width, Math.max(1, dpr));
+  ctx.fillStyle = '#2b2440';
+  ctx.font = `600 ${12 * dpr}px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif`;
+  ctx.fillText(`MouseSkin · ${state.slug || 'pack'} · ${labelOf(state.previewKey)} · ${captionEl.textContent}`.slice(0, 80), 12 * dpr, stageCanvas.height + 26 * dpr);
+  downloadCanvas(out, `${state.slug || 'preview'}-${state.previewKey}-shot.png`);
+  setPvStatus('已导出当前预览截图（PNG）', 'ok');
+}
+
+function exportStateSheet() {
+  const keys = ANIM_KEYS.filter(k => state.anims[k].frames.length > 0);
+  if (!keys.length) { setPvStatus('先上传图片帧再导出状态总览', 'err'); return; }
+  const cols = Math.min(4, keys.length);
+  const rows = Math.ceil(keys.length / cols);
+  const cw = 220, ch = 250;
+  const out = document.createElement('canvas');
+  out.width = cols * cw; out.height = rows * ch;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#f7f4ff'; ctx.fillRect(0, 0, out.width, out.height);
+  keys.forEach((key, i) => {
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    ctx.save();
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 8, y + 8, cw - 16, ch - 16);
+    ctx.strokeStyle = '#e9e3fb'; ctx.strokeRect(x + 8.5, y + 8.5, cw - 17, ch - 17);
+    ctx.beginPath(); ctx.rect(x + 10, y + 10, cw - 20, ch - 52); ctx.clip();
+    drawChecker(ctx, x + 10, y + 10, cw - 20, ch - 52, 16);
+    const a = state.anims[key];
+    const fr = a.frames[0];
+    const cAspect = state.canvas.width / state.canvas.height;
+    const boxW = cw - 34, boxH = ch - 76;
+    const dw = Math.min(boxW, boxH * cAspect), dh = dw / cAspect;
+    const dx = x + (cw - dw) / 2, dy = y + 10 + (boxH - dh) / 2;
+    if (fr && fr.img) ctx.drawImage(fr.img, dx, dy, dw, dh);
+    ctx.restore();
+    ctx.fillStyle = '#2b2440';
+    ctx.font = '700 13px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif';
+    ctx.fillText(`${labelOf(key)} ${key}`, x + 16, y + ch - 24);
+    ctx.fillStyle = '#9a92b3';
+    ctx.font = '11px ui-monospace,Menlo,monospace';
+    ctx.fillText(`${a.frames.length}f · ${fmtNum(a.fps)}fps`, x + 16, y + ch - 10);
+  });
+  downloadCanvas(out, `${state.slug || 'pack'}-states.png`);
+  setPvStatus(`已导出 ${keys.length} 个状态的总览图（PNG）`, 'ok');
+}
+
+$('#matteToggle').addEventListener('click', () => {
+  const panel = $('#mattePanel');
+  panel.hidden = !panel.hidden;
+  $('#matteToggle').classList.toggle('active', !panel.hidden);
+  if (!panel.hidden) setPvStatus('调节容差后点「开始抠图」；默认保护中心主体');
+});
+$('#matteTol').addEventListener('input', e => { $('#matteTolVal').textContent = e.target.value; });
+$('#matteFeather').addEventListener('input', e => { $('#matteFeatherVal').textContent = e.target.value; });
+$('#matteApply').addEventListener('click', applyMatte);
+$('#matteUndo').addEventListener('click', undoMatte);
+$('#matteCompare').addEventListener('click', () => {
+  state.matteCompare = !state.matteCompare;
+  refresh();
+  setPvStatus(state.matteCompare ? '正在显示抠图前的原图（再点切回）' : '正在显示抠图结果');
+});
+$('#screenGrab').addEventListener('click', screenGrab);
+$('#previewShot').addEventListener('click', exportPreviewShot);
+$('#stateSheet').addEventListener('click', exportStateSheet);
+document.addEventListener('paste', async e => {
+  const items = (e.clipboardData && e.clipboardData.items) || [];
+  for (const it of items) {
+    if (it.type && it.type.startsWith('image/')) {
+      const f = it.getAsFile();
+      if (!f) continue;
+      e.preventDefault();
+      await ingestImages(state.previewKey, [f]);
+      setPvStatus(`已粘贴截图并加入「${labelOf(state.previewKey)}」`, 'ok');
+      return;
+    }
+  }
+});
 
 /* ============================== 启动 ============================== */
 buildAnimCards();
