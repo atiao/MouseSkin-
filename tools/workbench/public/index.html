@@ -63,6 +63,17 @@ code{font-family:var(--mono)}
 .badge.warn .bdot{background:#e0a020}
 .badge.err{background:var(--red-s); color:#9c2f2c; border-color:#f3c2c0}
 .badge.err .bdot{background:var(--red)}
+.top-status{display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end}
+.badge.skin{background:var(--purple-s); color:var(--purple-d); border-color:#d9cffb}
+.badge.skin .bdot{background:var(--purple)}
+.badge.skin.off{background:#fff; color:var(--ink2); border-color:var(--line)}
+.badge.skin.off .bdot{background:#c9c3dc}
+.badge.skin .skin-stop{padding:2px 9px; font-size:11px; border-radius:999px; margin-left:2px}
+.pack-item .apply-btn{padding:4px 8px; font-size:11px; border-radius:9px; white-space:nowrap}
+.pack-item .apply-btn.on{background:var(--green-s); color:#1f7a4f}
+.btn.apply-skin{background:linear-gradient(135deg,#7c63e8,#f490b8); color:#fff}
+.btn.apply-skin:hover:not(:disabled){box-shadow:0 10px 26px rgba(124,99,232,.42)}
+.btn.apply-skin.on{background:var(--green-s); color:#1f7a4f; box-shadow:none}
 
 /* ---------- layout ---------- */
 .layout{
@@ -512,7 +523,10 @@ code{font-family:var(--mono)}
       <p class="sub">上传图片帧与声音素材，生成专属的鼠标指针素材包（manifest.json + 帧图 + 音频）</p>
     </div>
   </div>
-  <div class="badge" id="engineBadge"><span class="bdot"></span><span id="engineText">正在连接本地服务…</span></div>
+  <div class="top-status">
+    <div class="badge" id="engineBadge"><span class="bdot"></span><span id="engineText">正在连接本地服务…</span></div>
+    <div class="badge skin off" id="skinBadge" title="当前鼠标皮肤"><span class="bdot"></span><span id="skinText">鼠标：系统默认指针</span><button type="button" class="btn-ghost sm skin-stop" id="skinStopBtn" hidden>退出喵喵指针</button></div>
+  </div>
 </header>
 
 <nav class="tabbar" aria-label="工作台分类">
@@ -671,10 +685,11 @@ code{font-family:var(--mono)}
         </div>
         <div class="res-actions">
           <a class="btn primary" id="zipLink" href="#" download>下载素材包 .zip</a>
+          <button type="button" class="btn apply-skin" id="applyBtnDynamic" disabled>套到鼠标（立即生效）</button>
         </div>
         <div class="res-label">启动命令（复制到终端执行）</div>
         <div id="cmdRow"></div>
-        <p class="note">注意：启动后系统鼠标指针会被素材接管，直到从菜单栏图标退出才恢复。工作台不会自动启动它，命令由你手动执行。</p>
+        <p class="note">注意：点「套到鼠标」后喵喵指针作为独立进程运行，系统鼠标指针会立刻换成该素材，关闭工作台或终端也不会退出；随时可点页面顶部「退出喵喵指针」或菜单栏 🐱 退出并恢复系统指针。</p>
       </div>
     </div>
 
@@ -777,10 +792,11 @@ code{font-family:var(--mono)}
         </div>
         <div class="res-actions">
           <a class="btn primary" id="staticZipLink" href="#" download>下载素材包 .zip</a>
+          <button type="button" class="btn apply-skin" id="applyBtnStatic" disabled>套到鼠标（立即生效）</button>
         </div>
         <div class="res-label">启动命令（复制到终端执行）</div>
         <div id="staticCmdRow"></div>
-        <p class="note">注意：启动后系统鼠标指针会被素材接管，直到从菜单栏图标退出才恢复。工作台不会自动启动它。</p>
+        <p class="note">注意：点「套到鼠标」后喵喵指针作为独立进程运行，系统鼠标指针会立刻换成该静态皮肤，关闭工作台或终端也不会退出；随时可点页面顶部「退出喵喵指针」或菜单栏 🐱 退出并恢复系统指针。</p>
       </div>
     </div>
 
@@ -962,6 +978,7 @@ const checkTag = $('#checkTag');
 const checkOut = $('#checkOut');
 const zipLink = $('#zipLink');
 const cmdRow = $('#cmdRow');
+const applyBtnDynamic = $('#applyBtnDynamic');
 const engineBadge = $('#engineBadge');
 const engineText = $('#engineText');
 const packsList = $('#packsList');
@@ -1703,6 +1720,7 @@ playToggle.addEventListener('click', () => {
 /* ============================== 生成与结果 ============================== */
 const DYNAMIC_RESULT_UI = {
   resultBox, resBanner, resRows, resCheckWrap, checkTag, checkOut, zipLink, cmdRow,
+  applyBtn: applyBtnDynamic,
   soundHint: () => state.sounds.click || state.sounds.roll
     ? '素材包已包含音频：在命令末尾追加 --sound 即可启用声音'
     : '需要声音时：先在「声音素材」上传音频，再在命令末尾追加 --sound',
@@ -1717,6 +1735,7 @@ function renderSaveError(text, ui = DYNAMIC_RESULT_UI) {
   ui.resCheckWrap.hidden = true;
   ui.zipLink.parentElement.hidden = true;
   ui.cmdRow.innerHTML = '';
+  if (ui.applyBtn) { delete ui.applyBtn.dataset.slug; ui.applyBtn.disabled = true; ui.applyBtn.textContent = '套到鼠标（立即生效）'; }
 }
 
 function renderResult(data, ui = DYNAMIC_RESULT_UI) {
@@ -1767,6 +1786,13 @@ function renderResult(data, ui = DYNAMIC_RESULT_UI) {
   ui.zipLink.href = data.zipUrl;
   ui.zipLink.setAttribute('download', data.slug + '.meowpack.zip');
   ui.zipLink.textContent = `下载 ${data.slug}.meowpack.zip`;
+
+  if (ui.applyBtn) {
+    ui.applyBtn.dataset.slug = (check.ran && check.ok && data.slug) ? data.slug : '';
+    ui.applyBtn.disabled = !(check.ran && check.ok && data.slug);
+    ui.applyBtn.textContent = '套到鼠标（立即生效）';
+    syncSkinButtons();
+  }
 
   ui.cmdRow.innerHTML = '';
   const cmds = [{ label: '静音启动（默认）', cmd: data.launchCommand }];
@@ -1897,6 +1923,7 @@ async function loadInfo() {
     syncMatteModeUI();
     syncStaticMatteModeUI();
     renderPacks(info.packs || []);
+    if (info.skin) applySkinStatus(info.skin);
   } catch (e) {
     engineBadge.className = 'badge err';
     engineText.textContent = '未连接本地服务';
@@ -1930,6 +1957,7 @@ function renderPackList(mount, list, emptyText) {
     const type = packTypeOf(p);
     const item = document.createElement('div');
     item.className = 'pack-item';
+    item.dataset.slug = p.slug;
     const main = document.createElement('div');
     main.className = 'pack-main';
     const b = document.createElement('b'); b.textContent = p.name || p.slug;
@@ -1941,12 +1969,19 @@ function renderPackList(mount, list, emptyText) {
     const fr = document.createElement('span');
     fr.className = 'pack-frames';
     fr.textContent = `${Number(p.frames) || 0} 帧`;
+    const apply = document.createElement('button');
+    apply.type = 'button';
+    apply.className = 'btn light sm apply-btn';
+    apply.dataset.slug = p.slug;
+    apply.textContent = '套到鼠标';
+    apply.title = '立刻用这个素材包替换鼠标指针（独立进程，关闭工作台也不退出）';
+    apply.addEventListener('click', () => applySkin(p.slug, apply));
     const a = document.createElement('a');
     a.className = 'btn light sm';
     a.href = '/api/zip/' + encodeURIComponent(p.slug);
     a.setAttribute('download', '');
     a.textContent = 'zip';
-    item.appendChild(main); item.appendChild(tag); item.appendChild(fr); item.appendChild(a);
+    item.appendChild(main); item.appendChild(tag); item.appendChild(fr); item.appendChild(apply); item.appendChild(a);
     mount.appendChild(item);
   }
 }
@@ -1959,6 +1994,103 @@ function renderPacks(packs) {
   staticPacksCount.textContent = staticPacks.length ? `共 ${staticPacks.length} 个` : '';
   renderPackList(packsList, dynamicPacks, '还没有动态素材包，生成第一个吧。');
   renderPackList(staticPacksList, staticPacks, '还没有静态素材包，在图鉴中为状态上传图片后生成吧。');
+  syncSkinButtons();
+}
+
+/* ============================== 鼠标皮肤：套到鼠标 / 退出 ============================== */
+const skinBadge = $('#skinBadge');
+const skinText = $('#skinText');
+const skinStopBtn = $('#skinStopBtn');
+let skinStatus = { running: false, pids: [], slug: null, name: null };
+
+function syncSkinButtons() {
+  const on = !!skinStatus.running;
+  document.querySelectorAll('.apply-btn, .apply-skin').forEach(btn => {
+    const slug = btn.dataset.slug || '';
+    if (!slug) return;
+    const busy = btn.dataset.busy === '1';
+    const inUse = on && skinStatus.slug === slug;
+    btn.classList.toggle('on', inUse);
+    btn.disabled = busy || inUse;
+    if (btn.classList.contains('apply-btn')) {
+      btn.textContent = busy ? '套用中…' : (inUse ? '使用中' : '套到鼠标');
+    } else {
+      btn.textContent = busy ? '正在套用…' : (inUse ? '使用中' : '套到鼠标（立即生效）');
+    }
+  });
+}
+
+function applySkinStatus(s) {
+  const next = Object.assign({ running: false, pids: [], slug: null, name: null }, s || {});
+  skinStatus = { running: !!next.running, pids: Array.isArray(next.pids) ? next.pids : [], slug: next.slug || null, name: next.name || null };
+  if (skinStatus.running) {
+    skinBadge.className = 'badge skin';
+    skinText.textContent = `鼠标皮肤：${skinStatus.name || skinStatus.slug || '运行中'}`;
+    skinBadge.title = `喵喵指针正在运行${skinStatus.pids.length ? '（进程 ' + skinStatus.pids.join(', ') + '）' : ''}`;
+    skinStopBtn.hidden = false;
+  } else {
+    skinBadge.className = 'badge skin off';
+    skinText.textContent = '鼠标：系统默认指针';
+    skinBadge.title = '当前没有运行喵喵指针皮肤';
+    skinStopBtn.hidden = true;
+  }
+  syncSkinButtons();
+}
+
+async function loadSkin() {
+  try {
+    const res = await fetch('/api/skin');
+    const data = await res.json();
+    if (data && data.ok !== undefined) applySkinStatus(data);
+  } catch (e) { /* 服务未启动时忽略 */ }
+}
+
+async function applySkin(slug, btn) {
+  if (!slug) return;
+  if (btn && btn.dataset.busy === '1') return;
+  if (btn) { btn.dataset.busy = '1'; syncSkinButtons(); }
+  try {
+    const res = await fetch('/api/apply', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug }),
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* ignore */ }
+    if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+    applySkinStatus(data);
+    toast(data.message || '已套到鼠标', 'ok');
+  } catch (e) {
+    toast('套到鼠标失败：' + e.message, 'err');
+    loadSkin();
+  } finally {
+    if (btn) delete btn.dataset.busy;
+    syncSkinButtons();
+  }
+}
+
+async function stopSkin() {
+  if (skinStopBtn.disabled) return;
+  skinStopBtn.disabled = true;
+  skinStopBtn.textContent = '正在退出…';
+  try {
+    const res = await fetch('/api/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* ignore */ }
+    if (data) applySkinStatus(data);
+    toast((data && data.message) || (data && data.ok ? '已退出喵喵指针' : '退出失败'), data && data.ok ? 'ok' : 'err');
+  } catch (e) {
+    toast('退出失败：' + e.message, 'err');
+  } finally {
+    skinStopBtn.disabled = false;
+    skinStopBtn.textContent = '退出喵喵指针';
+    loadSkin();
+  }
+}
+skinStopBtn.addEventListener('click', stopSkin);
+for (const id of ['applyBtnDynamic', 'applyBtnStatic']) {
+  const b = $('#' + id);
+  if (b) b.addEventListener('click', () => applySkin(b.dataset.slug, b));
 }
 
 /* ============================== 实时预览：抠图 / 截图 ============================== */
@@ -2489,6 +2621,7 @@ const STATIC_RESULT_UI = {
   resRows: $s('staticResRows'), resCheckWrap: $s('staticResCheckWrap'),
   checkTag: $s('staticCheckTag'), checkOut: $s('staticCheckOut'),
   zipLink: $s('staticZipLink'), cmdRow: $s('staticCmdRow'),
+  applyBtn: $s('applyBtnStatic'),
 };
 
 function setStaticPvStatus(text, kind) {
@@ -3173,6 +3306,7 @@ for (const def of ANIM_DEFS) renderThumbs(def.key);
 for (const k of SOUND_KEYS) syncSoundCard(k);
 refresh();
 loadInfo();
+loadSkin();
 requestAnimationFrame(tick);
 </script>
 </body>

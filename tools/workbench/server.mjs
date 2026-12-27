@@ -16,6 +16,11 @@ const PUBLIC = path.join(__dirname, 'public');
 const PACKS = path.join(ROOT, 'packs');
 const APP_BIN = path.join(ROOT, 'build', 'MeowCursor');
 const APP_BUNDLE = path.join(ROOT, 'build', 'MeowCursor.app');
+const APP_BUNDLE_BIN = path.join(APP_BUNDLE, 'Contents', 'MacOS', 'MeowCursor');
+
+// 「套到鼠标」：以 `open -n -g build/MeowCursor.app --args --theme <素材包>` 拉起独立实例（LaunchServices 托管，
+// 不随工作台 / 终端关闭而退出），并把当前生效的素材包记录到构建目录状态文件（build/ 不入库）。
+const SKIN_STATE_FILE = path.join(ROOT, 'build', '.meow-skin-state.json');
 
 const args = process.argv.slice(2);
 const portArg = args.indexOf('--port');
@@ -84,6 +89,139 @@ function runPackCheck(dir) {
   if (!fs.existsSync(APP_BIN)) return { ran: false, ok: false, output: '尚未构建引擎（先运行 ./build.sh），已跳过自动校验；素材包仍已写入磁盘。' };
   const r = spawnSync(APP_BIN, ['--pack-check', dir], { encoding: 'utf8', timeout: 20000 });
   return { ran: true, ok: r.status === 0, output: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+}
+
+// MARK: - 鼠标皮肤「套到鼠标 / 退出」（open 独立实例 + 构建目录状态文件）
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function runCmd(cmd, args, timeout = 8000) {
+  try {
+    const r = spawnSync(cmd, args, { encoding: 'utf8', timeout });
+    return { code: r.status == null ? -1 : r.status, out: `${r.stdout || ''}${r.stderr || ''}`.trim() };
+  } catch (e) {
+    return { code: -1, out: e.message };
+  }
+}
+
+// 只匹配引擎进程本身（-x 精确进程名），不会误伤工作台或其它 node 进程
+function meowPids() {
+  const r = runCmd('/usr/bin/pgrep', ['-x', 'MeowCursor'], 3000);
+  return (r.out || '').split(/\s+/).filter((s) => /^\d+$/.test(s)).map(Number);
+}
+
+async function readSkinState() {
+  try {
+    const st = JSON.parse(await fsp.readFile(SKIN_STATE_FILE, 'utf8'));
+    return st && typeof st === 'object' ? st : null;
+  } catch { return null; }
+}
+
+async function writeSkinState(st) {
+  try {
+    await fsp.mkdir(path.dirname(SKIN_STATE_FILE), { recursive: true });
+    await fsp.writeFile(SKIN_STATE_FILE, JSON.stringify(st, null, 2) + '\n', 'utf8');
+  } catch (e) { console.warn(`[workbench] 写入皮肤状态失败（已忽略）：${e.message}`); }
+}
+
+async function clearSkinState() {
+  try { await fsp.rm(SKIN_STATE_FILE, { force: true }); } catch (e) { console.warn(`[workbench] 清理皮肤状态失败（已忽略）：${e.message}`); }
+}
+
+async function skinStatus() {
+  const pids = meowPids();
+  const st = await readSkinState();
+  let slug = null;
+  let name = null;
+  if (pids.length && st && st.slug) {
+    // 只有在记录的进程仍然存活时才认为该素材包正在使用（兼容手动 open 启动的未知实例：仅显示运行中）
+    if (!st.pid || pids.includes(Number(st.pid))) { slug = st.slug; name = st.name || null; }
+  }
+  return { ok: true, running: pids.length > 0, pids, slug, name, state: st };
+}
+
+async function waitPidsCleared(ms) {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (!meowPids().length) return true;
+    await sleep(120);
+  }
+  return !meowPids().length;
+}
+
+async function stopSkinProcess() {
+  // 引擎收到 SIGTERM / SIGINT 会配平恢复系统指针后退出（见 Sources/main.swift installSignalHandlers）
+  if (!meowPids().length) return true;
+  runCmd('/usr/bin/pkill', ['-TERM', '-x', 'MeowCursor'], 5000);
+  if (await waitPidsCleared(1800)) return true;
+  runCmd('/usr/bin/pkill', ['-INT', '-x', 'MeowCursor'], 5000);
+  return await waitPidsCleared(1800);
+}
+
+async function handleApply(req, res) {
+  let payload = {};
+  try { payload = JSON.parse((await readBody(req, 1024 * 1024)).toString('utf8') || '{}'); }
+  catch { payload = {}; }
+  const slug = String(payload.slug || '').trim();
+  if (!safeSlug(slug)) return json(res, 400, { ok: false, error: '素材包标识不合法' });
+  const dir = path.join(PACKS, slug);
+  let manifest;
+  try { manifest = JSON.parse(await fsp.readFile(path.join(dir, 'manifest.json'), 'utf8')); }
+  catch { return json(res, 404, { ok: false, error: `素材包 ${slug} 不存在，请先生成素材包` }); }
+  const hasBundle = fs.existsSync(APP_BUNDLE);
+  if (!hasBundle && !fs.existsSync(APP_BIN)) return json(res, 503, { ok: false, error: '引擎尚未构建（先运行 ./build.sh），无法套用到鼠标' });
+  const sound = payload.sound === true && Object.keys(manifest.sounds || {}).length > 0;
+  const name = manifest.name || slug;
+
+  try {
+    if (!(await stopSkinProcess())) {
+      return json(res, 500, { ok: false, error: '旧指针进程未能退出，请稍后重试' });
+    }
+    const before = new Set(meowPids());
+    const extraArgs = ['--theme', dir];
+    if (sound) extraArgs.push('--sound');
+    if (hasBundle) {
+      // open -n -g：新实例、不抢前台焦点；进程由 LaunchServices 托管，不随工作台/终端关闭而退出
+      const r = runCmd('/usr/bin/open', ['-n', '-g', APP_BUNDLE, '--args', ...extraArgs], 10000);
+      if (r.code !== 0) console.warn('[workbench] open 启动返回非零：' + r.out);
+    } else {
+      const child = spawn(APP_BIN, extraArgs, { detached: true, stdio: 'ignore' });
+      child.unref();
+    }
+    let pids = [];
+    for (let i = 0; i < 30; i++) {
+      await sleep(150);
+      pids = meowPids().filter((p) => !before.has(p));
+      if (pids.length) break;
+    }
+    if (!pids.length) {
+      return json(res, 500, { ok: false, error: '喵喵指针未能启动（请确认引擎已构建且素材包通过校验）', ...(await skinStatus()) });
+    }
+    await writeSkinState({ slug, name, sound, pid: pids[0], at: new Date().toISOString() });
+    const st = await skinStatus();
+    return json(res, 200, {
+      ...st, ok: true, slug, name, sound,
+      message: `已套到鼠标：${name}（进程 ${pids.join(' / ')}，关闭工作台后依然生效）`,
+    });
+  } catch (e) {
+    return json(res, 500, { ok: false, error: `套用失败：${e.message}` });
+  }
+}
+
+async function handleStop(req, res) {
+  try {
+    const cleared = await stopSkinProcess();
+    await clearSkinState();
+    const st = await skinStatus();
+    return json(res, 200, {
+      ...st,
+      ok: cleared,
+      message: cleared ? '已退出喵喵指针，系统鼠标指针已恢复' : '退出超时，请从菜单栏 🐱 → 退出喵喵指针',
+      error: cleared ? undefined : '喵喵指针未能在限定时间内退出',
+    });
+  } catch (e) {
+    return json(res, 500, { ok: false, error: `退出失败：${e.message}` });
+  }
 }
 
 async function handleSave(req, res) {
@@ -386,10 +524,19 @@ const server = http.createServer(async (req, res) => {
     let pathname = decodeURIComponent(url.pathname);
 
     if (req.method === 'GET' && pathname === '/api/info') {
-      return json(res, 200, { ok: true, appBuilt: fs.existsSync(APP_BIN), matteVision: fs.existsSync(APP_BIN), appBundle: APP_BUNDLE, root: ROOT, packs: await listPacks(), port: PORT });
+      return json(res, 200, { ok: true, appBuilt: fs.existsSync(APP_BIN), matteVision: fs.existsSync(APP_BIN), appBundle: APP_BUNDLE, root: ROOT, packs: await listPacks(), port: PORT, skin: await skinStatus() });
     }
     if (req.method === 'GET' && pathname === '/api/packs') {
       return json(res, 200, { ok: true, packs: await listPacks() });
+    }
+    if (req.method === 'GET' && pathname === '/api/skin') {
+      return json(res, 200, await skinStatus());
+    }
+    if (req.method === 'POST' && pathname === '/api/apply') {
+      return await handleApply(req, res);
+    }
+    if (req.method === 'POST' && pathname === '/api/stop') {
+      return await handleStop(req, res);
     }
     if (req.method === 'POST' && pathname === '/api/save') {
       return await handleSave(req, res);

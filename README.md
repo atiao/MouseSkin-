@@ -45,10 +45,11 @@ node tools/workbench/server.mjs --port 8788 --no-open  # 指定端口 / 不自�
 - **预览内一键抠图（去背景）**：展开「智能抠图」面板，默认调用 **macOS Vision 本地人像语义分割**（`VNGeneratePersonSegmentationRequest`，不联网、不装模型、不依赖前景/背景色差，低对比度和复杂舞台灯光也能准确分离人物与发丝，并只保留最大人物连通域）；可调边缘羽化与作用范围（当前帧 / 当前状态 / 全部帧），支持「原图对比」与「撤销上次」，处理后透明 PNG 直接同步到缩略图与预览，保存即生效。未检测到人物时自动回退颜色键控；也可勾选「强制颜色键控」手动使用容差 + 保护中心主体的泛洪算法处理纯色背景 / 非人像素材
 - **预览内截图**：「截屏取图」调用浏览器屏幕捕获选择屏幕/窗口抓取一帧；也可按 `⌘⇧4` 截图后 `⌘V` 直接粘贴为当前状态新帧；「预览截图」导出当前预览画面 PNG（含热点与帧信息），「状态总览图」导出各状态首帧拼版 PNG
 - **参数**：名称、slug（自动清洗，`cat-example` 保留给示例包）、画布宽高、热点、体型系数、水平镜像、点击粒子、跟随偏移
-- **一键生成**：写入 `packs/<slug>/`（`manifest.json` + 帧图 + `sounds/`）后自动调用 `MeowCursor --pack-check` 校验，并把完整输出、zip 下载链接、启动命令（静音 / `--sound`）显示在页面上。**工作台不会自动启动引擎**，是否替换系统指针由你复制命令手动执行
+- **一键生成**：写入 `packs/<slug>/`（`manifest.json` + 帧图 + `sounds/`）后自动调用 `MeowCursor --pack-check` 校验，并把完整输出、zip 下载链接、「套到鼠标（立即生效）」按钮与启动命令（静音 / `--sound`）显示在页面上
+- **套到鼠标 / 退出（免终端命令）**：每个素材包（结果区与素材包列表）都有「套到鼠标」按钮——点击后由服务端以 `open -n -g build/MeowCursor.app --args --theme <包目录>` 拉起独立的喵喵指针实例（LaunchServices 托管，不随工作台 / 终端关闭而退出），并把当前生效的素材包记到 `build/.meow-skin-state.json`；顶栏徽标实时显示「鼠标皮肤：<名称>」，旁边「退出喵喵指针」一键结束进程并恢复系统指针（`SIGTERM` → 引擎配平 `CGDisplayShowCursor`，同时清理状态文件）。只会在你点击按钮时接管指针，不会自动启动
 - **鼠标指针图鉴（内嵌静态 / 动态 Tab）**：17 种 Windows 指针状态 + 10 种 macOS 补充 + 8 种动态效果，共 35 项原创内联 SVG，作为「按状态上传」选择器嵌入两个 Tab；支持分组筛选（全部 / Windows 17 态 / macOS 补充 / 动态效果）与卡片徽标（已上传 / N 帧）；每个状态独立存图，动态 Tab 下可为同一状态追加多帧、截屏加帧或移除，静态 Tab 下为单图并可智能抠图；生成时统一落盘 `states/<状态id>/` 与 `manifest.atlasStates`
-- 右下角 / 静态 Tab 列出仓库中已有的素材包，可直接下载 zip；页面无任何外部 CDN / npm 依赖
-- 本地接口：`GET /api/info`、`GET /api/packs`、`POST /api/save`（JSON，图片帧与音频以 base64 dataURL 提交）、`POST /api/matte`（JSON `{images:[dataURL...], feather}`，调用引擎 Vision 人像分割，返回透明 PNG 与 `skippedIndices`）、`GET /api/zip/<slug>`、静态资源 `public/`
+- 右下角 / 静态 Tab 列出仓库中已有的素材包，可直接「套到鼠标」或下载 zip；页面无任何外部 CDN / npm 依赖
+- 本地接口：`GET /api/info`、`GET /api/packs`、`GET /api/skin`（当前鼠标皮肤运行状态：`running / pids / slug / name`）、`POST /api/apply`（`{slug, sound?}` 套到鼠标）、`POST /api/stop`（退出并恢复系统指针）、`POST /api/save`（JSON，图片帧与音频以 base64 dataURL 提交）、`POST /api/matte`（JSON `{images:[dataURL...], feather}`，调用引擎 Vision 人像分割，返回透明 PNG 与 `skippedIndices`）、`GET /api/zip/<slug>`、静态资源 `public/`
 - 自动校验需要先构建引擎（`./build.sh`）；未构建时仍会写入素材包，并在结果里标黄提示
 
 ## 命令行（已为"通用素材工具"备好的后端接口）
@@ -67,6 +68,23 @@ node tools/workbench/server.mjs --port 8788 --no-open  # 指定端口 / 不自�
 | `MEOW_DEBUG=1` | 调试日志写入 `/tmp/meow_debug.log` |
 
 后续做**上传图片 + 声音 → 生成指针**的通用工具时，前端/工具层只需：收集素材 → 按下面的结构生成目录或 zip → 解包后调用 `--pack-check` 校验、`--preview-pack` 出预览、`--theme` 直接生效。引擎侧不需要再改。
+
+## 已接入的 Q 版静态素材包（`packs/xiao-zhan-q`）
+
+- 肖战 · Q版表情指针：17 种 Windows 指针形态透明贴纸（256×256 PNG，`states/<状态id>/00.png`），`skinType: "static"`，64pt 画布、热点居中；`idle/00.png` 为 01 普通选择固定指针；缺图的 02 链接选择暂用 01 贴纸。
+- 为让鼠标真正「有表情」，`manifest.animations` 额外把 7 个引擎动作键映射到对应形态（引擎只有这些键）：
+
+| 动作键 | 触发时机 | 接入形态 |
+| --- | --- | --- |
+| `idle` | 静止 / 默认 | 01 普通选择 |
+| `walk` | 缓慢移动（gait > 0.10） | 06 移动 |
+| `run` | 快速移动（gait > 0.62） | 09 对角缩放 1 |
+| `click` | 单击 | 12 精确选择 |
+| `roll` | 双击打滚 | 11 禁止 |
+| `nap` | 久停打盹 | 04 等待 |
+| `drag` | 按住拖动 | 14 手写 / 钢笔 |
+
+- 其余 10 个形态保留在 `states/` 与 `manifest.atlasStates` 中作图鉴备用，可随时改 `animations` 换用；预览图（`preview/xiao-zhan-q_pack_preview.png`）里金色动作键即已接入引擎的 7 项。
 
 ## 素材包格式
 
