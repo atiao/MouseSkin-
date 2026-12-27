@@ -3307,6 +3307,7 @@ for (const k of SOUND_KEYS) syncSoundCard(k);
 refresh();
 loadInfo();
 loadSkin();
+setInterval(loadSkin, 5000);   // 从菜单栏退出/暂停喵喵指针后，顶栏徽标与素材包按钮状态自动跟上
 requestAnimationFrame(tick);
 </script>
 </body>
