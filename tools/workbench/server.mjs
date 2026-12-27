@@ -86,25 +86,45 @@ async function handleSave(req, res) {
   const animsOut = {};
   const files = [];
   let frameTotal = 0;
-  for (const key of ANIM_KEYS) {
-    const a = animations[key];
-    if (!a || !Array.isArray(a.frames) || a.frames.length === 0) continue;
-    if (a.frames.length > 60) return json(res, 400, { ok: false, error: `动画 ${key} 帧数过多（上限 60）` });
-    const rels = [];
-    for (let i = 0; i < a.frames.length; i++) {
-      let dec;
-      try { dec = decodeDataURL(a.frames[i]); } catch (e) { return json(res, 400, { ok: false, error: `${key} 第 ${i + 1} 帧：${e.message}` }); }
-      if (!/^image\/(png|jpeg|webp)$/.test(dec.mime)) return json(res, 400, { ok: false, error: `${key} 第 ${i + 1} 帧图片类型仅支持 png/jpeg/webp` });
-      const ext = dec.mime === 'image/jpeg' ? 'jpg' : dec.mime.split('/')[1];
-      const rel = `${key}/${String(i).padStart(2, '0')}.${ext}`;
-      files.push({ rel, buf: dec.buf });
-      rels.push(rel);
-      frameTotal++;
+  let skinType = payload.skinType === 'static' || payload.skinType === 'dynamic' ? payload.skinType : null;
+  if (skinType === 'static') {
+    // 静态皮肤：只保留首帧（优先 idle 的第一帧，否则取第一个有帧的动画的第一帧）
+    let first = null;
+    for (const key of ['idle', ...ANIM_KEYS.filter(k => k !== 'idle')]) {
+      const a = animations[key];
+      if (a && Array.isArray(a.frames) && a.frames.length > 0) { first = a.frames[0]; break; }
     }
-    const fps = Math.min(60, Math.max(0.5, Number(a.fps) || 10));
-    animsOut[key] = { frames: rels, fps, loop: a.loop !== false };
+    if (first == null) return json(res, 400, { ok: false, error: '至少为一个状态上传图片帧（建议先上传 idle / walk）' });
+    let dec;
+    try { dec = decodeDataURL(first); } catch (e) { return json(res, 400, { ok: false, error: `idle 第 1 帧：${e.message}` }); }
+    if (!/^image\/(png|jpeg|webp)$/.test(dec.mime)) return json(res, 400, { ok: false, error: 'idle 第 1 帧图片类型仅支持 png/jpeg/webp' });
+    const ext = dec.mime === 'image/jpeg' ? 'jpg' : dec.mime.split('/')[1];
+    const rel = `idle/00.${ext}`;
+    files.push({ rel, buf: dec.buf });
+    animsOut.idle = { frames: [rel], fps: 1, loop: true };
+    frameTotal = 1;
+  } else {
+    for (const key of ANIM_KEYS) {
+      const a = animations[key];
+      if (!a || !Array.isArray(a.frames) || a.frames.length === 0) continue;
+      if (a.frames.length > 60) return json(res, 400, { ok: false, error: `动画 ${key} 帧数过多（上限 60）` });
+      const rels = [];
+      for (let i = 0; i < a.frames.length; i++) {
+        let dec;
+        try { dec = decodeDataURL(a.frames[i]); } catch (e) { return json(res, 400, { ok: false, error: `${key} 第 ${i + 1} 帧：${e.message}` }); }
+        if (!/^image\/(png|jpeg|webp)$/.test(dec.mime)) return json(res, 400, { ok: false, error: `${key} 第 ${i + 1} 帧图片类型仅支持 png/jpeg/webp` });
+        const ext = dec.mime === 'image/jpeg' ? 'jpg' : dec.mime.split('/')[1];
+        const rel = `${key}/${String(i).padStart(2, '0')}.${ext}`;
+        files.push({ rel, buf: dec.buf });
+        rels.push(rel);
+        frameTotal++;
+      }
+      const fps = Math.min(60, Math.max(0.5, Number(a.fps) || 10));
+      animsOut[key] = { frames: rels, fps, loop: a.loop !== false };
+    }
+    if (frameTotal === 0) return json(res, 400, { ok: false, error: '至少为一个状态上传图片帧（建议先上传 idle / walk）' });
+    skinType = frameTotal <= 1 ? 'static' : 'dynamic';
   }
-  if (frameTotal === 0) return json(res, 400, { ok: false, error: '至少为一个状态上传图片帧（建议先上传 idle / walk）' });
 
   const soundsOut = {};
   const soundsIn = payload.sounds && typeof payload.sounds === 'object' ? payload.sounds : {};
@@ -141,6 +161,7 @@ async function handleSave(req, res) {
     const manifest = {
       name: String(payload.name || slug).slice(0, 60),
       version: 1,
+      skinType,
       canvas: { width: cw, height: ch },
       hotspot: {
         x: Math.min(cw, Math.max(0, Number(payload.hotspot?.x ?? cw / 2))),
@@ -164,12 +185,12 @@ async function handleSave(req, res) {
   const check = runPackCheck(target);
   const rel = path.relative(ROOT, target);
   json(res, 200, {
-    ok: true, slug, dir: target, relDir: rel, frames: frameTotal, animations: Object.keys(animsOut), sounds: Object.keys(soundsOut),
+    ok: true, slug, dir: target, relDir: rel, frames: frameTotal, skinType, animations: Object.keys(animsOut), sounds: Object.keys(soundsOut),
     check, zipUrl: `/api/zip/${slug}`,
     // `open` 启动的 App 工作目录是 `/`，因此 --theme 必须给绝对路径
     launchCommand: `open "${APP_BUNDLE}" --args --theme "${target}"`,
     launchCommandWithSound: Object.keys(soundsOut).length ? `open "${APP_BUNDLE}" --args --theme "${target}" --sound` : '',
-    message: `素材包已生成：${rel}（${frameTotal} 帧${Object.keys(soundsOut).length ? ' + ' + Object.keys(soundsOut).length + ' 个声音' : ''}）`,
+    message: `${skinType === 'static' ? '静态皮肤' : '动态皮肤'}素材包已生成：${rel}（${frameTotal} 帧${Object.keys(soundsOut).length ? ' + ' + Object.keys(soundsOut).length + ' 个声音' : ''}）`,
   });
 }
 
@@ -257,13 +278,18 @@ async function listPacks() {
     const out = [];
     for (const e of ents) {
       if (!e.isDirectory() || e.name.startsWith('.')) continue;
-      let name = e.name, frames = 0;
+      let name = e.name, frames = 0, animations = 0, hasSound = false, manifestSkinType = null;
       try {
         const m = JSON.parse(await fsp.readFile(path.join(PACKS, e.name, 'manifest.json'), 'utf8'));
         name = m.name || e.name;
-        frames = Object.values(m.animations || {}).reduce((n, a) => n + (a.frames?.length || 0), 0);
+        const animMap = m.animations || {};
+        animations = Object.keys(animMap).length;
+        frames = Object.values(animMap).reduce((n, a) => n + (a.frames?.length || 0), 0);
+        hasSound = Object.keys(m.sounds || {}).length > 0;
+        manifestSkinType = m.skinType || null;
       } catch { /* 非素材包目录，忽略 */ }
-      out.push({ slug: e.name, name, frames });
+      const type = manifestSkinType === 'static' || (manifestSkinType !== 'dynamic' && frames <= 1 && animations <= 1) ? 'static' : 'dynamic';
+      out.push({ slug: e.name, name, frames, type, animations, hasSound });
     }
     return out.sort((a, b) => a.slug.localeCompare(b.slug));
   } catch { return []; }

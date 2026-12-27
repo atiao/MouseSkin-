@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
 <title>MouseSkin 素材工作台</title>
+<link rel="stylesheet" href="/atlas.css">
 <style>
 :root{
   --bg:#f5f2ff; --card:#ffffff; --ink:#2b2440; --ink2:#6c6486; --ink3:#9a92b3;
@@ -420,6 +421,66 @@ code{font-family:var(--mono)}
 .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
 .toast.err{background:#c0392b}
 .toast.ok{background:#237a52}
+
+/* ---------- 顶层 Tab 分类 ---------- */
+.tabbar{
+  border-bottom:1px solid var(--line);
+  background:linear-gradient(115deg,rgba(255,255,255,.92),rgba(251,246,255,.92) 55%,rgba(253,242,210,.72));
+}
+.tabbar-inner{
+  max-width:1460px; margin:0 auto; padding:12px 22px;
+  display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+}
+.top-tabs{display:flex; align-items:center; gap:9px; flex-wrap:wrap}
+.top-tab{
+  display:inline-flex; align-items:center; gap:9px; padding:9px 16px; border-radius:14px;
+  border:1px solid var(--line); background:rgba(255,255,255,.88); color:var(--ink2);
+  font-size:13.5px; font-weight:700; font-family:inherit; cursor:pointer;
+  box-shadow:0 2px 8px rgba(80,60,140,.05); transition:all .16s;
+}
+.top-tab:hover{border-color:#cfc3fb; color:var(--purple-d); transform:translateY(-1px)}
+.top-tab.active{
+  color:#fff; border-color:transparent;
+  background:linear-gradient(135deg,#8b74f0 0%,#7c63e8 55%,#6f55e2 100%);
+  box-shadow:0 8px 20px rgba(124,99,232,.28);
+}
+.top-tab .tt-ico{font-size:15px; line-height:1}
+.top-tab .tt-tag{
+  font-size:10.5px; font-weight:700; padding:1px 7px; border-radius:999px;
+  background:var(--purple-s); color:var(--purple-d); white-space:nowrap;
+}
+.top-tab[data-tab="static"] .tt-tag{background:var(--pink-s); color:#b34e7a}
+.top-tab[data-tab="atlas"] .tt-tag{background:var(--amber-s); color:#7a5200}
+.top-tab.active .tt-tag{background:rgba(255,255,255,.24); color:#fff}
+.tabbar-hint{font-size:12px; color:var(--ink3)}
+.tab-panel[hidden]{display:none !important}
+.atlas-wrap{max-width:1460px; margin:0 auto; padding:18px 22px 48px}
+.atlas-fallback{
+  background:#fff; border:1px dashed #d6cdf6; border-radius:var(--radius);
+  padding:52px 24px; text-align:center; color:var(--ink2); line-height:1.9;
+  box-shadow:0 6px 24px rgba(80,60,140,.06);
+}
+.atlas-fallback b{display:block; font-size:16px; color:var(--ink); margin-bottom:6px}
+.atlas-fallback code{background:#f4f1fe; color:var(--purple-d); padding:1px 6px; border-radius:6px; font-size:12px}
+.pack-type{
+  font-size:10px; font-weight:700; padding:1px 7px; border-radius:999px;
+  flex:none; white-space:nowrap;
+}
+.pack-type.static{background:var(--pink-s); color:#b34e7a}
+.pack-type.dynamic{background:var(--purple-s); color:var(--purple-d)}
+.sz-drop{min-height:158px; padding:14px}
+.sz-drop .dz-hint{gap:5px; padding:18px 8px}
+.sz-drop.has-frames .dz-hint{display:none}
+.sz-drop.has-frames .thumbs{justify-content:center}
+.sz-tools{display:flex; gap:8px; flex-wrap:wrap; margin-top:11px}
+.sz-tools .btn{flex:1; min-width:118px}
+.sz-info{font-size:11.5px; color:var(--ink3); margin-top:8px; min-height:16px}
+.sz-stats{display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--ink2); margin-top:8px}
+.sz-stats code{background:var(--purple-s); color:var(--purple-d); padding:1px 6px; border-radius:6px; font-size:11px}
+@media (max-width:720px){
+  .tabbar-inner{padding:10px 14px}
+  .top-tab{padding:8px 12px; font-size:12.5px}
+}
 </style>
 </head>
 <body>
@@ -444,6 +505,24 @@ code{font-family:var(--mono)}
   <div class="badge" id="engineBadge"><span class="bdot"></span><span id="engineText">正在连接本地服务…</span></div>
 </header>
 
+<nav class="tabbar" aria-label="工作台分类">
+  <div class="tabbar-inner">
+    <div class="top-tabs" role="tablist">
+      <button type="button" class="top-tab" id="tabStatic" data-tab="static" role="tab" aria-selected="false">
+        <span class="tt-ico" aria-hidden="true">✦</span>静态鼠标皮肤<span class="tt-tag">单帧</span>
+      </button>
+      <button type="button" class="top-tab active" id="tabDynamic" data-tab="dynamic" role="tab" aria-selected="true">
+        <span class="tt-ico" aria-hidden="true">✧</span>动态鼠标皮肤<span class="tt-tag">帧动画</span>
+      </button>
+      <button type="button" class="top-tab" id="tabAtlas" data-tab="atlas" role="tab" aria-selected="false">
+        <span class="tt-ico" aria-hidden="true">▤</span>鼠标指针图鉴<span class="tt-tag">图鉴</span>
+      </button>
+    </div>
+    <span class="tabbar-hint" id="tabHint">多状态帧动画 + 音效，生成完整动态素材包</span>
+  </div>
+</nav>
+
+<div class="tab-panel" id="panelDynamic" data-panel="dynamic">
 <main class="layout">
   <section class="col-main">
 
@@ -572,6 +651,138 @@ code{font-family:var(--mono)}
     </div>
   </aside>
 </main>
+</div>
+
+<!-- ============================== 静态鼠标皮肤 ============================== -->
+<div class="tab-panel" id="panelStatic" data-panel="static" hidden>
+<main class="layout">
+  <section class="col-main">
+    <!-- 1 单帧图片素材 -->
+    <div class="card">
+      <div class="sec-head"><span class="sec-num">1</span><h2>单帧图片素材</h2><span class="sec-sub">一张图片，恒定指针</span></div>
+      <div class="dropzone sz-drop" id="staticDropzone" tabindex="0" role="button" aria-label="上传静态鼠标皮肤图片">
+        <div class="dz-hint">
+          <span class="dz-plus">+</span>
+          <span>点击选择，或把图片拖到这里</span>
+          <small>支持 PNG / JPG / WebP / GIF · 也可 ⌘V 粘贴或截屏取图</small>
+        </div>
+        <div class="thumbs" id="staticThumbWrap"></div>
+      </div>
+      <div class="sz-tools">
+        <button type="button" class="btn light sm" id="staticScreenGrab">截屏取图</button>
+        <button type="button" class="btn light sm" id="staticMatteToggle">智能抠图</button>
+        <button type="button" class="btn-ghost sm" id="staticClearBtn" disabled>清空图片</button>
+      </div>
+      <div class="dz-msg" id="staticMsg"></div>
+      <input type="file" id="staticFileInput" accept="image/png,image/jpeg,image/webp,image/gif,image/*" hidden>
+      <p class="hintline">上传首张图片会自动按图片尺寸填好画布与热点；单张图超过 1600px 会自动等比缩小，GIF 取首帧转为 PNG。</p>
+    </div>
+
+    <!-- 2 指针参数 -->
+    <div class="card">
+      <div class="sec-head"><span class="sec-num">2</span><h2>指针参数</h2><span class="sec-sub">与动态皮肤一致的基础配置</span></div>
+      <div class="fgrid">
+        <label class="field span2"><span class="flabel">素材包名称</span><input id="s-name" type="text" maxlength="60" placeholder="例如：樱花静态指针"></label>
+        <label class="field span2"><span class="flabel">素材包标识 <em>slug</em></span><input id="s-slug" type="text" maxlength="41" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="my-static-cursor"></label>
+        <label class="field"><span class="flabel">画布宽度 <em>canvas.width</em></span><input id="s-cw" type="number" min="32" max="2048" step="1"></label>
+        <label class="field"><span class="flabel">画布高度 <em>canvas.height</em></span><input id="s-ch" type="number" min="32" max="2048" step="1"></label>
+        <label class="field"><span class="flabel">热点 X <em>hotspot.x</em></span><input id="s-hx" type="number" min="0" step="1"></label>
+        <label class="field"><span class="flabel">热点 Y <em>hotspot.y</em></span><input id="s-hy" type="number" min="0" step="1"></label>
+        <label class="field"><span class="flabel">体型系数 <em>scale</em></span><input id="s-scale" type="number" min="0.2" max="4" step="0.05"></label>
+        <label class="field"><span class="flabel">跟随偏移 X <em>follow.x</em></span><input id="s-fx" type="number" min="-400" max="400" step="1"></label>
+        <label class="field"><span class="flabel">跟随偏移 Y <em>follow.y</em></span><input id="s-fy" type="number" min="-400" max="400" step="1"></label>
+        <div class="field span2 toggles">
+          <label class="switch">
+            <input type="checkbox" id="s-mirror" checked><span class="track"><span class="knob"></span></span>
+            <span class="stext"><b>水平镜像</b><small>朝左移动时自动水平翻转指针</small></span>
+          </label>
+          <label class="switch">
+            <input type="checkbox" id="s-particles"><span class="track"><span class="knob"></span></span>
+            <span class="stext"><b>叠加点击粒子</b><small>点击时叠加星火粒子（引擎内置绘制）</small></span>
+          </label>
+        </div>
+      </div>
+      <p class="hintline">热点是鼠标真正“命中”的位置，预览中的粉色准星就是热点；画布虚线框表示图片绘制范围。</p>
+    </div>
+
+    <!-- 3 生成静态皮肤 -->
+    <div class="card">
+      <div class="sec-head" style="margin-bottom:10px"><span class="sec-num">3</span><h2>生成静态鼠标皮肤</h2></div>
+      <p class="save-sum" id="staticSaveSum"></p>
+      <div class="issues ok" id="staticIssues"></div>
+      <button type="button" class="btn primary big" id="staticSaveBtn">生成静态鼠标皮肤</button>
+      <p class="hintline small">服务端写入 <code>packs/&lt;slug&gt;/</code> 后，会自动调用引擎 <code>--pack-check</code> 校验 manifest 与图片。</p>
+
+      <div class="result" id="staticResult" hidden>
+        <div class="res-banner ok" id="staticResBanner"></div>
+        <div class="res-rows" id="staticResRows"></div>
+        <div class="res-check ok" id="staticResCheckWrap">
+          <div class="res-label">引擎校验 <code>--pack-check</code> <span class="tag ok" id="staticCheckTag">通过</span></div>
+          <pre id="staticCheckOut"></pre>
+        </div>
+        <div class="res-actions">
+          <a class="btn primary" id="staticZipLink" href="#" download>下载素材包 .zip</a>
+        </div>
+        <div class="res-label">启动命令（复制到终端执行）</div>
+        <div id="staticCmdRow"></div>
+        <p class="note">注意：启动后系统鼠标指针会被素材接管，直到从菜单栏图标退出才恢复。工作台不会自动启动它。</p>
+      </div>
+    </div>
+
+    <p class="foot-note">静态产物：<code>packs/&lt;slug&gt;/manifest.json</code> + <code>idle/00.png</code></p>
+  </section>
+
+  <aside class="col-side">
+    <!-- 实时静态预览 -->
+    <div class="card">
+      <div class="preview-title"><span>实时静态预览</span><span class="live-pill">LIVE</span><span class="sec-sub">单帧</span></div>
+      <div class="stage-wrap" id="staticStageWrap">
+        <canvas id="staticStageCanvas"></canvas>
+        <div class="stage-empty" id="staticStageEmpty">
+          <span>还没有上传图片</span>
+          <small>上传一张图片或按 ⌘V 粘贴截图，这里会实时显示指针效果</small>
+        </div>
+      </div>
+      <div class="stage-bar"><span class="caption" id="staticStageCaption">等待素材…</span></div>
+      <div class="sz-stats" id="staticStageStats"></div>
+      <div class="stage-legend">
+        <span>棋盘格 = 透明 · 虚线框 = 画布</span>
+        <span><i class="hot-dot"></i>准星 = 热点 hotspot</span>
+      </div>
+      <div class="pv-tools">
+        <div class="pv-panel" id="staticMattePanel" hidden>
+          <div class="pv-panel-head"><b>智能抠图（去背景）</b><span class="pv-mode" id="staticMatteModeBadge">Vision AI</span><button type="button" class="btn-ghost sm" id="staticMatteUndo" disabled>撤销上次</button></div>
+          <p class="pv-tip" id="staticMatteTip">默认使用 macOS Vision 本地人像语义分割；未检测到人物时自动回退颜色键控。</p>
+          <div class="pv-opts">
+            <label class="pv-range"><span>边缘羽化 <b id="staticMatteFeatherVal">1</b> px</span><input type="range" id="staticMatteFeather" min="0" max="6" step="1" value="1"></label>
+            <div id="staticMatteColorOpts" class="pv-color-opts" hidden>
+              <label class="pv-range"><span>容差 <b id="staticMatteTolVal">30</b></span><input type="range" id="staticMatteTol" min="8" max="120" step="1" value="30"></label>
+              <label class="chk"><input type="checkbox" id="staticMatteProtect" checked> 保护中心主体</label>
+            </div>
+            <label class="chk"><input type="checkbox" id="staticMatteColorMode"> 强制颜色键控（纯色背景 / 非人像）</label>
+          </div>
+          <div class="pv-panel-actions">
+            <button type="button" class="btn light sm" id="staticMatteApply" disabled>开始抠图</button>
+            <button type="button" class="tool-btn" id="staticMatteCompare" style="flex:none">原图对比</button>
+          </div>
+        </div>
+        <div class="pv-status" id="staticPvStatus">按 ⌘⇧4 截图后 ⌘V 直接粘贴，或用「截屏取图」写入单帧</div>
+      </div>
+    </div>
+
+    <!-- 静态素材包 -->
+    <div class="card">
+      <div class="sec-head" style="margin-bottom:10px"><h2>静态素材包</h2><span class="sec-sub" id="staticPacksCount"></span></div>
+      <div class="packs-list" id="staticPacksList"><p class="empty-tip">加载中…</p></div>
+    </div>
+  </aside>
+</main>
+</div>
+
+<!-- ============================== 鼠标指针图鉴 ============================== -->
+<div class="tab-panel" id="panelAtlas" data-panel="atlas" hidden>
+  <div class="atlas-wrap"><div id="atlasMount"></div></div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -617,7 +828,9 @@ const state = {
   previewKey: 'idle',
   playing: true,
   matteCompare: false,
+  packs: [],
 };
+let activeTab = 'dynamic';
 let saving = false;
 let playbackStart = performance.now();
 let frozenNow = playbackStart;
@@ -702,6 +915,10 @@ const engineBadge = $('#engineBadge');
 const engineText = $('#engineText');
 const packsList = $('#packsList');
 const packsCount = $('#packsCount');
+const staticPacksList = $('#staticPacksList');
+const staticPacksCount = $('#staticPacksCount');
+const topTabs = $$('.top-tab');
+const tabHint = $('#tabHint');
 
 /* ============================== 动作卡片 ============================== */
 function buildAnimCards() {
@@ -1412,6 +1629,7 @@ function drawPreview(now) {
 
 function tick(ts) {
   drawPreview(state.playing ? ts : frozenNow);
+  if (activeTab === 'static') drawStaticPreview();
   requestAnimationFrame(tick);
 }
 
@@ -1431,26 +1649,33 @@ playToggle.addEventListener('click', () => {
 });
 
 /* ============================== 生成与结果 ============================== */
-function renderSaveError(text) {
-  resultBox.hidden = false;
-  resBanner.className = 'res-banner bad';
-  resBanner.innerHTML = `<b>生成失败</b><span></span>`;
-  resBanner.querySelector('span').textContent = text || '未知错误';
-  resRows.innerHTML = '';
-  resCheckWrap.hidden = true;
-  zipLink.parentElement.hidden = true;
-  cmdRow.innerHTML = '';
+const DYNAMIC_RESULT_UI = {
+  resultBox, resBanner, resRows, resCheckWrap, checkTag, checkOut, zipLink, cmdRow,
+  soundHint: () => state.sounds.click || state.sounds.roll
+    ? '素材包已包含音频：在命令末尾追加 --sound 即可启用声音'
+    : '需要声音时：先在「声音素材」上传音频，再在命令末尾追加 --sound',
+};
+
+function renderSaveError(text, ui = DYNAMIC_RESULT_UI) {
+  ui.resultBox.hidden = false;
+  ui.resBanner.className = 'res-banner bad';
+  ui.resBanner.innerHTML = `<b>生成失败</b><span></span>`;
+  ui.resBanner.querySelector('span').textContent = text || '未知错误';
+  ui.resRows.innerHTML = '';
+  ui.resCheckWrap.hidden = true;
+  ui.zipLink.parentElement.hidden = true;
+  ui.cmdRow.innerHTML = '';
 }
 
-function renderResult(data) {
+function renderResult(data, ui = DYNAMIC_RESULT_UI) {
   const check = data.check || { ran: false, ok: false, output: '' };
   const cls = !check.ran ? 'warn' : check.ok ? 'ok' : 'bad';
 
-  resultBox.hidden = false;
-  resCheckWrap.hidden = false;
-  zipLink.parentElement.hidden = false;
+  ui.resultBox.hidden = false;
+  ui.resCheckWrap.hidden = false;
+  ui.zipLink.parentElement.hidden = false;
 
-  resBanner.className = 'res-banner ' + cls;
+  ui.resBanner.className = 'res-banner ' + cls;
   const b = document.createElement('b');
   const sp = document.createElement('span');
   if (!check.ran) {
@@ -1463,11 +1688,11 @@ function renderResult(data) {
     b.textContent = '素材包已写入，但引擎校验未通过';
     sp.textContent = (data.message || '') + '。请查看下方 --pack-check 输出，修正后重新生成。';
   }
-  resBanner.innerHTML = '';
-  resBanner.appendChild(b);
-  resBanner.appendChild(sp);
+  ui.resBanner.innerHTML = '';
+  ui.resBanner.appendChild(b);
+  ui.resBanner.appendChild(sp);
 
-  resRows.innerHTML = '';
+  ui.resRows.innerHTML = '';
   const rows = [
     ['目录', (data.relDir || '') + '/', true],
     ['帧数', `${data.frames} 帧`],
@@ -1479,19 +1704,19 @@ function renderResult(data) {
     const s = document.createElement('span'); s.textContent = k;
     const val = document.createElement(isCode ? 'code' : 'b'); val.textContent = v; val.title = v;
     d.appendChild(s); d.appendChild(val);
-    resRows.appendChild(d);
+    ui.resRows.appendChild(d);
   }
 
-  resCheckWrap.className = 'res-check ' + cls;
-  checkTag.className = 'tag ' + cls;
-  checkTag.textContent = check.ran ? (check.ok ? '通过' : '未通过') : '未执行';
-  checkOut.textContent = check.output || '（无输出）';
+  ui.resCheckWrap.className = 'res-check ' + cls;
+  ui.checkTag.className = 'tag ' + cls;
+  ui.checkTag.textContent = check.ran ? (check.ok ? '通过' : '未通过') : '未执行';
+  ui.checkOut.textContent = check.output || '（无输出）';
 
-  zipLink.href = data.zipUrl;
-  zipLink.setAttribute('download', data.slug + '.meowpack.zip');
-  zipLink.textContent = `下载 ${data.slug}.meowpack.zip`;
+  ui.zipLink.href = data.zipUrl;
+  ui.zipLink.setAttribute('download', data.slug + '.meowpack.zip');
+  ui.zipLink.textContent = `下载 ${data.slug}.meowpack.zip`;
 
-  cmdRow.innerHTML = '';
+  ui.cmdRow.innerHTML = '';
   const cmds = [{ label: '静音启动（默认）', cmd: data.launchCommand }];
   if (data.launchCommandWithSound) cmds.push({ label: '带声音启动（点击 / 翻滚时播放）', cmd: data.launchCommandWithSound });
   for (const c of cmds) {
@@ -1513,18 +1738,18 @@ function renderResult(data) {
     line.appendChild(btn);
     item.appendChild(lab);
     item.appendChild(line);
-    cmdRow.appendChild(item);
+    ui.cmdRow.appendChild(item);
   }
   if (!data.launchCommandWithSound) {
     const hint = document.createElement('div');
     hint.className = 'cmd-label';
-    hint.textContent = state.sounds.click || state.sounds.roll
-      ? '素材包已包含音频：在命令末尾追加 --sound 即可启用声音'
-      : '需要声音时：先在「声音素材」上传音频，再在命令末尾追加 --sound';
-    cmdRow.appendChild(hint);
+    hint.textContent = ui.soundHint
+      ? ui.soundHint()
+      : '静态皮肤无需声音；需要音效时请切换到「动态鼠标皮肤」上传音频';
+    ui.cmdRow.appendChild(hint);
   }
 
-  try { resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (err) { /* ignore */ }
+  try { ui.resultBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (err) { /* ignore */ }
 }
 
 async function handleSave() {
@@ -1608,11 +1833,13 @@ async function loadInfo() {
       : '引擎未构建 · 先运行 ./build.sh 才会自动校验';
     matteVisionAvailable = !!info.matteVision;
     syncMatteModeUI();
+    syncStaticMatteModeUI();
     renderPacks(info.packs || []);
   } catch (e) {
     engineBadge.className = 'badge err';
     engineText.textContent = '未连接本地服务';
     packsList.innerHTML = '<p class="empty-tip">无法获取素材包列表</p>';
+    staticPacksList.innerHTML = '<p class="empty-tip">无法获取素材包列表</p>';
   }
 }
 
@@ -1624,14 +1851,21 @@ async function loadPacks() {
   } catch (e) { /* ignore */ }
 }
 
-function renderPacks(packs) {
-  packsCount.textContent = packs.length ? `共 ${packs.length} 个` : '';
-  if (!packs.length) {
-    packsList.innerHTML = '<p class="empty-tip">还没有素材包，生成第一个吧。</p>';
+function packTypeOf(p) {
+  if (p && (p.type === 'static' || p.type === 'dynamic')) return p.type;
+  const frames = Number(p && p.frames) || 0;
+  const anims = Number(p && p.animations) || 0;
+  return frames <= 1 && anims <= 1 ? 'static' : 'dynamic';
+}
+
+function renderPackList(mount, list, emptyText) {
+  if (!list.length) {
+    mount.innerHTML = `<p class="empty-tip">${emptyText}</p>`;
     return;
   }
-  packsList.innerHTML = '';
-  for (const p of packs) {
+  mount.innerHTML = '';
+  for (const p of list) {
+    const type = packTypeOf(p);
     const item = document.createElement('div');
     item.className = 'pack-item';
     const main = document.createElement('div');
@@ -1639,6 +1873,9 @@ function renderPacks(packs) {
     const b = document.createElement('b'); b.textContent = p.name || p.slug;
     const code = document.createElement('code'); code.textContent = p.slug + '/';
     main.appendChild(b); main.appendChild(code);
+    const tag = document.createElement('span');
+    tag.className = 'pack-type ' + type;
+    tag.textContent = type === 'static' ? '静态' : '动态';
     const fr = document.createElement('span');
     fr.className = 'pack-frames';
     fr.textContent = `${Number(p.frames) || 0} 帧`;
@@ -1647,9 +1884,19 @@ function renderPacks(packs) {
     a.href = '/api/zip/' + encodeURIComponent(p.slug);
     a.setAttribute('download', '');
     a.textContent = 'zip';
-    item.appendChild(main); item.appendChild(fr); item.appendChild(a);
-    packsList.appendChild(item);
+    item.appendChild(main); item.appendChild(tag); item.appendChild(fr); item.appendChild(a);
+    mount.appendChild(item);
   }
+}
+
+function renderPacks(packs) {
+  state.packs = Array.isArray(packs) ? packs : [];
+  const dynamicPacks = state.packs.filter(p => packTypeOf(p) !== 'static');
+  const staticPacks = state.packs.filter(p => packTypeOf(p) === 'static');
+  packsCount.textContent = dynamicPacks.length ? `共 ${dynamicPacks.length} 个` : '';
+  staticPacksCount.textContent = staticPacks.length ? `共 ${staticPacks.length} 个` : '';
+  renderPackList(packsList, dynamicPacks, '还没有动态素材包，生成第一个吧。');
+  renderPackList(staticPacksList, staticPacks, '还没有静态素材包，上传一张图片生成吧。');
 }
 
 /* ============================== 实时预览：抠图 / 截图 ============================== */
@@ -1965,12 +2212,12 @@ function undoMatte() {
   setPvStatus(`已撤销上次抠图（恢复 ${undo.length} 帧）`, 'ok');
 }
 
-async function screenGrab() {
+async function captureScreen(statusFn) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-    setPvStatus('当前环境不支持自动截屏；请按 ⌘⇧4 截图后按 ⌘V 粘贴', 'err');
-    return;
+    statusFn('当前环境不支持自动截屏；请按 ⌘⇧4 截图后按 ⌘V 粘贴', 'err');
+    return null;
   }
-  setPvStatus('等待选择屏幕或窗口…');
+  statusFn('等待选择屏幕或窗口…');
   let stream;
   try {
     stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 1 }, audio: false });
@@ -1984,17 +2231,23 @@ async function screenGrab() {
     stream.getTracks().forEach(t => t.stop());
     const dataURL = c.toDataURL('image/png');
     const img = await loadImage(dataURL);
-    const key = state.previewKey;
-    const rec = { dataURL, name: `screen-${Date.now()}.png`, w: c.width, h: c.height, img };
-    state.anims[key].frames.push(rec);
-    if (!state.canvasTouched) autoCanvasFromFrame(rec);
-    renderThumbs(key); refresh();
-    playbackStart = performance.now();
-    setPvStatus(`已截取屏幕并加入「${labelOf(key)}」第 ${state.anims[key].frames.length} 帧`, 'ok');
+    return { dataURL, name: `screen-${Date.now()}.png`, w: c.width, h: c.height, img };
   } catch (e) {
     if (stream) stream.getTracks().forEach(t => t.stop());
-    setPvStatus('已取消截屏或权限被拒；也可按 ⌘⇧4 截图后 ⌘V 粘贴', 'err');
+    statusFn('已取消截屏或权限被拒；也可按 ⌘⇧4 截图后 ⌘V 粘贴', 'err');
+    return null;
   }
+}
+
+async function screenGrab() {
+  const rec = await captureScreen(setPvStatus);
+  if (!rec) return;
+  const key = state.previewKey;
+  state.anims[key].frames.push(rec);
+  if (!state.canvasTouched) autoCanvasFromFrame(rec);
+  renderThumbs(key); refresh();
+  playbackStart = performance.now();
+  setPvStatus(`已截取屏幕并加入「${labelOf(key)}」第 ${state.anims[key].frames.length} 帧`, 'ok');
 }
 
 function drawChecker(ctx, ox, oy, w, h, size) {
@@ -2105,14 +2358,469 @@ document.addEventListener('paste', async e => {
       const f = it.getAsFile();
       if (!f) continue;
       e.preventDefault();
-      await ingestImages(state.previewKey, [f]);
-      setPvStatus(`已粘贴截图并加入「${labelOf(state.previewKey)}」`, 'ok');
+      if (activeTab === 'static') {
+        await ingestStaticFiles([f]);
+        setStaticPvStatus('已粘贴截图并设为静态皮肤单帧', 'ok');
+      } else {
+        await ingestImages(state.previewKey, [f]);
+        setPvStatus(`已粘贴截图并加入「${labelOf(state.previewKey)}」`, 'ok');
+      }
       return;
     }
   }
 });
 
+/* ============================== 顶层 Tab 分类 ============================== */
+const TAB_HINTS = {
+  static: '单帧图片生成恒定指针，支持抠图与热点校准',
+  dynamic: '多状态帧动画 + 音效，生成完整动态素材包',
+  atlas: '浏览仓库中各类鼠标指针素材与状态图鉴',
+};
+function renderAtlas() {
+  const mount = $('#atlasMount');
+  if (!mount) return;
+  if (!window.CURSOR_ATLAS || typeof window.CURSOR_ATLAS.render !== 'function') {
+    mount.innerHTML = '<div class="atlas-fallback"><b>鼠标指针图鉴尚未加载</b><span>图鉴模块 <code>/atlas.js</code> 与 <code>/atlas.css</code> 暂不可用，请稍后刷新页面重试；其他编辑功能不受影响。</span></div>';
+    return;
+  }
+  try {
+    window.CURSOR_ATLAS.render(mount, { packs: state.packs || [] });
+  } catch (e) {
+    mount.innerHTML = `<div class="atlas-fallback"><b>图鉴渲染出错</b><span>${esc((e && e.message) || String(e))}</span></div>`;
+  }
+}
+function switchTab(name) {
+  if (name !== 'static' && name !== 'dynamic' && name !== 'atlas') return;
+  activeTab = name;
+  for (const btn of topTabs) {
+    const on = btn.dataset.tab === name;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-selected', on ? 'true' : 'false');
+  }
+  $('#panelDynamic').hidden = name !== 'dynamic';
+  $('#panelStatic').hidden = name !== 'static';
+  $('#panelAtlas').hidden = name !== 'atlas';
+  tabHint.textContent = TAB_HINTS[name] || '';
+  if (name === 'static') refreshStatic();
+  if (name === 'atlas') renderAtlas();
+}
+for (const btn of topTabs) btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+
+/* ============================== 静态鼠标皮肤 ============================== */
+function randomStaticSlug() {
+  const s = Math.random().toString(36).slice(2, 6).replace(/[^a-z0-9]/g, '0');
+  return 'static-' + (s.length >= 3 ? s : 'new');
+}
+const staticState = {
+  name: '', slug: randomStaticSlug(),
+  canvas: { width: 240, height: 200 }, canvasTouched: false,
+  hotspot: { x: 120, y: 172 }, scale: 1, mirror: true, particles: false,
+  follow: { x: 0, y: 0 }, frame: null, matteCompare: false, saving: false,
+};
+const staticMatteUndoStack = [];
+const $s = id => document.getElementById(id);
+const staticDropzone = $s('staticDropzone');
+const staticThumbWrap = $s('staticThumbWrap');
+const staticFileInput = $s('staticFileInput');
+const staticMsgEl = $s('staticMsg');
+const staticStageWrap = $s('staticStageWrap');
+const staticStageCanvas = $s('staticStageCanvas');
+const staticStageEmpty = $s('staticStageEmpty');
+const staticStageCaption = $s('staticStageCaption');
+const staticStageStats = $s('staticStageStats');
+const staticSaveSum = $s('staticSaveSum');
+const staticIssues = $s('staticIssues');
+const staticSaveBtn = $s('staticSaveBtn');
+const staticPvStatus = $s('staticPvStatus');
+const STATIC_RESULT_UI = {
+  resultBox: $s('staticResult'), resBanner: $s('staticResBanner'),
+  resRows: $s('staticResRows'), resCheckWrap: $s('staticResCheckWrap'),
+  checkTag: $s('staticCheckTag'), checkOut: $s('staticCheckOut'),
+  zipLink: $s('staticZipLink'), cmdRow: $s('staticCmdRow'),
+};
+
+function setStaticMsg(text, kind) {
+  staticMsgEl.textContent = text || '';
+  staticMsgEl.className = 'dz-msg' + (kind ? ' ' + kind : '');
+}
+function setStaticPvStatus(text, kind) {
+  staticPvStatus.textContent = text || '';
+  staticPvStatus.className = 'pv-status' + (kind ? ' ' + kind : '');
+}
+function syncStaticCanvasInputs() {
+  $s('s-cw').value = fmtNum(staticState.canvas.width);
+  $s('s-ch').value = fmtNum(staticState.canvas.height);
+  $s('s-hx').value = fmtNum(staticState.hotspot.x);
+  $s('s-hy').value = fmtNum(staticState.hotspot.y);
+}
+function autoCanvasFromStaticFrame(fr) {
+  if (staticState.canvasTouched) return;
+  const w = clamp(Math.round(fr.w), 32, 2048), h = clamp(Math.round(fr.h), 32, 2048);
+  staticState.canvas.width = w;
+  staticState.canvas.height = h;
+  staticState.hotspot.x = Math.round(w / 2);
+  staticState.hotspot.y = Math.round(h * 0.86);
+  syncStaticCanvasInputs();
+}
+function renderStaticThumb() {
+  staticThumbWrap.innerHTML = '';
+  const fr = staticState.frame;
+  staticDropzone.classList.toggle('has-frames', !!fr);
+  $s('staticClearBtn').disabled = !fr;
+  if (!fr) return;
+  const t = document.createElement('div');
+  t.className = 'thumb';
+  t.title = `${fr.name} · ${fr.w}×${fr.h}`;
+  t.innerHTML = `<img src="${fr.dataURL}" alt="" draggable="false"><span class="idx">1</span><button type="button" class="tbtn del" style="opacity:1" title="移除图片">&#10005;</button>`;
+  t.querySelector('.tbtn.del').addEventListener('click', e => { e.stopPropagation(); clearStaticFrame(); });
+  staticThumbWrap.appendChild(t);
+}
+async function ingestStaticFiles(fileList) {
+  const files = Array.from(fileList || []);
+  if (!files.length) return;
+  const imgs = files.filter(f => /^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(f.name));
+  if (!imgs.length) { setStaticMsg('这些文件不是图片，请选择 PNG / JPG / WebP / GIF 图片', 'err'); return; }
+  let rec;
+  try { rec = await fileToFrame(imgs[0]); }
+  catch (e) { setStaticMsg('无法解码图片：' + e.message, 'err'); return; }
+  staticState.frame = rec;
+  staticMatteUndoStack.length = 0;
+  staticState.matteCompare = false;
+  if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
+  setStaticMsg(`已载入「${rec.name}」 · ${rec.w}×${rec.h}${imgs.length > 1 ? '（静态皮肤只取第一张）' : ''}`, 'ok');
+  setStaticPvStatus('单帧已就绪，可调节热点或进行智能抠图', 'ok');
+  renderStaticThumb();
+  refreshStatic();
+  drawStaticPreview();
+}
+function clearStaticFrame() {
+  staticState.frame = null;
+  staticState.matteCompare = false;
+  staticMatteUndoStack.length = 0;
+  setStaticMsg('');
+  setStaticPvStatus('已清空图片，可重新上传或粘贴');
+  renderStaticThumb();
+  refreshStatic();
+  drawStaticPreview();
+}
+function staticValidate() {
+  const errs = [];
+  const slug = String(staticState.slug || '').trim();
+  if (!/^[a-z0-9][a-z0-9_-]{1,40}$/.test(slug)) errs.push('素材包标识 slug 需为 2~41 位小写字母 / 数字 / - / _，且以字母或数字开头');
+  else if (slug === 'cat-example') errs.push('cat-example 是内置示例包，请换一个标识');
+  const cw = staticState.canvas.width, ch = staticState.canvas.height;
+  if (!Number.isFinite(cw) || !Number.isFinite(ch) || cw < 32 || cw > 2048 || ch < 32 || ch > 2048) errs.push('画布宽高需在 32 ~ 2048 之间');
+  const sc = Number(staticState.scale);
+  if (!Number.isFinite(sc) || sc < 0.2 || sc > 4) errs.push('体型系数 scale 需在 0.2 ~ 4 之间');
+  if (!staticState.frame) errs.push('请先上传一张图片作为静态鼠标皮肤');
+  return errs;
+}
+function refreshStatic() {
+  staticSaveSum.textContent = `将生成：packs/${staticState.slug || '…'}/ · 1 帧 · 静态皮肤`;
+  const errs = staticValidate();
+  if (errs.length) {
+    staticIssues.className = 'issues bad';
+    staticIssues.innerHTML = `<b>还不能生成，请先处理：</b><ul>${errs.slice(0, 5).map(e => `<li>${esc(e)}</li>`).join('')}${errs.length > 5 ? `<li>… 共 ${errs.length} 项</li>` : ''}</ul>`;
+  } else {
+    staticIssues.className = 'issues ok';
+    staticIssues.innerHTML = '校验通过，可以生成静态鼠标皮肤';
+  }
+  staticSaveBtn.disabled = !!staticState.saving || errs.length > 0;
+  $s('staticMatteApply').disabled = !staticState.frame;
+  $s('staticMatteUndo').disabled = staticMatteUndoStack.length === 0;
+  const cmp = $s('staticMatteCompare');
+  cmp.classList.toggle('active', staticState.matteCompare);
+  cmp.textContent = staticState.matteCompare ? '查看抠图' : '原图对比';
+  syncStaticMatteModeUI();
+}
+function drawStaticPreview() {
+  const W = staticStageWrap.clientWidth, H = staticStageWrap.clientHeight;
+  if (!W || !H) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const tw = Math.round(W * dpr), th = Math.round(H * dpr);
+  if (staticStageCanvas.width !== tw || staticStageCanvas.height !== th) {
+    staticStageCanvas.width = tw; staticStageCanvas.height = th;
+  }
+  const ctx = staticStageCanvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawChecker(ctx, 0, 0, W, H, 20);
+  const fr = staticState.frame;
+  staticStageEmpty.hidden = !!fr;
+  if (!fr) {
+    staticStageCaption.textContent = '等待素材…';
+    staticStageStats.innerHTML = '';
+    return;
+  }
+  const cw = clamp(Number(staticState.canvas.width) || 240, 32, 2048);
+  const ch = clamp(Number(staticState.canvas.height) || 200, 32, 2048);
+  const pad = 20;
+  const s = Math.min((W - pad * 2) / cw, (H - pad * 2) / ch);
+  const dw = cw * s, dh = ch * s;
+  const dx = (W - dw) / 2, dy = (H - dh) / 2;
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillRect(dx, dy, dw, dh);
+  ctx.strokeStyle = 'rgba(124,99,232,.45)';
+  ctx.lineWidth = 1; ctx.setLineDash([5, 5]);
+  ctx.strokeRect(dx + 0.5, dy + 0.5, dw, dh);
+  ctx.restore();
+  const img = staticState.matteCompare && fr.origImg ? fr.origImg : fr.img;
+  if (img) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(70,50,130,.22)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 7;
+    ctx.drawImage(img, dx, dy, dw, dh);
+    ctx.restore();
+  }
+  const hx = dx + clamp(Number(staticState.hotspot.x) || 0, 0, cw) * s;
+  const hy = dy + clamp(Number(staticState.hotspot.y) || 0, 0, ch) * s;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(hx, hy, 7, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.strokeStyle = '#f490b8'; ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(hx - 13, hy); ctx.lineTo(hx - 3.5, hy);
+  ctx.moveTo(hx + 3.5, hy); ctx.lineTo(hx + 13, hy);
+  ctx.moveTo(hx, hy - 13); ctx.lineTo(hx, hy - 3.5);
+  ctx.moveTo(hx, hy + 3.5); ctx.lineTo(hx, hy + 13);
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.stroke();
+  ctx.lineWidth = 2; ctx.strokeStyle = '#f490b8'; ctx.stroke();
+  ctx.restore();
+  staticStageCaption.textContent = `静态单帧 · ${fmtNum(cw)}×${fmtNum(ch)} · 恒定指针`;
+  staticStageStats.innerHTML = `<span>画布 <code>${fmtNum(cw)} × ${fmtNum(ch)}</code></span><span>热点 <code>(${fmtNum(staticState.hotspot.x)}, ${fmtNum(staticState.hotspot.y)})</code></span><span>体型 <code>${fmtNum(staticState.scale)}</code></span>`;
+}
+function syncStaticMatteModeUI() {
+  const colorOnly = $s('staticMatteColorMode').checked || !matteVisionAvailable;
+  const badge = $s('staticMatteModeBadge');
+  badge.textContent = colorOnly ? '颜色键控' : 'Vision AI';
+  badge.classList.toggle('color', colorOnly);
+  $s('staticMatteColorOpts').hidden = !colorOnly;
+  $s('staticMatteTip').textContent = colorOnly
+    ? '从四边采样背景色并向外泛洪，自动保留中心主体，适合纯色背景；处理后的图片直接同步到静态预览。'
+    : '使用 macOS Vision 本地人像语义分割，未检测到人物时自动回退颜色键控；支持原图对比与撤销。';
+}
+async function applyStaticMatte() {
+  const fr = staticState.frame;
+  if (!fr) { setStaticPvStatus('请先上传一张图片', 'err'); return; }
+  const opts = {
+    tolerance: Number($s('staticMatteTol').value) || 38,
+    feather: Number($s('staticMatteFeather').value) || 0,
+    protect: $s('staticMatteProtect').checked,
+    useVision: matteVisionAvailable && !$s('staticMatteColorMode').checked,
+  };
+  const undo = { dataURL: fr.dataURL, img: fr.img, origImg: fr.origImg, origDataURL: fr.origDataURL };
+  staticMatteUndoStack.push(undo);
+  if (staticMatteUndoStack.length > 5) staticMatteUndoStack.shift();
+  $s('staticMatteApply').disabled = true;
+  let result = null, visionError = '';
+  if (opts.useVision) {
+    try {
+      setStaticPvStatus('正在用本地 Vision 人像 AI 抠图…');
+      const res = await fetch('/api/matte', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ images: [fr.dataURL], feather: opts.feather }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      const skipped = Array.isArray(data.skippedIndices) ? data.skippedIndices : [];
+      if (!skipped.includes(0) && data.images && data.images[0]) result = data.images[0];
+    } catch (e) { visionError = e.message || String(e); }
+  }
+  if (!result) {
+    setStaticPvStatus('正在颜色键控抠图…');
+    try { result = matteImageData(fr.img, opts); }
+    catch (e) { setStaticPvStatus('抠图失败：' + e.message, 'err'); refreshStatic(); return; }
+  }
+  if (!fr.origImg) { fr.origImg = fr.img; fr.origDataURL = fr.dataURL; }
+  fr.dataURL = result;
+  fr.img = await loadImage(result);
+  renderStaticThumb();
+  refreshStatic();
+  drawStaticPreview();
+  const warn = visionError ? `（Vision 不可用，已回退颜色模式：${visionError.slice(0, 60)}）` : '';
+  setStaticPvStatus(`已抠图完成，可点「原图对比」或「撤销上次」${warn}`, 'ok');
+}
+function undoStaticMatte() {
+  const u = staticMatteUndoStack.pop();
+  const fr = staticState.frame;
+  if (!u || !fr) { refreshStatic(); return; }
+  fr.dataURL = u.dataURL; fr.img = u.img; fr.origImg = u.origImg; fr.origDataURL = u.origDataURL;
+  staticState.matteCompare = false;
+  renderStaticThumb();
+  refreshStatic();
+  drawStaticPreview();
+  setStaticPvStatus('已撤销上次抠图，恢复原图', 'ok');
+}
+async function staticScreenGrab() {
+  const rec = await captureScreen(setStaticPvStatus);
+  if (!rec) return;
+  staticState.frame = rec;
+  staticMatteUndoStack.length = 0;
+  staticState.matteCompare = false;
+  if (!staticState.canvasTouched) autoCanvasFromStaticFrame(rec);
+  renderStaticThumb();
+  refreshStatic();
+  drawStaticPreview();
+  setStaticPvStatus('已截取屏幕并设为静态皮肤单帧', 'ok');
+}
+async function handleStaticSave() {
+  const errs = staticValidate();
+  if (errs.length) { toast(errs[0], 'err'); return; }
+  if (staticState.saving) return;
+  staticState.saving = true;
+  staticSaveBtn.disabled = true;
+  staticSaveBtn.innerHTML = '<span class="spin"></span>正在生成并校验…';
+  const cw = Math.round(clamp(Number(staticState.canvas.width) || 240, 32, 2048));
+  const ch = Math.round(clamp(Number(staticState.canvas.height) || 200, 32, 2048));
+  const payload = {
+    skinType: 'static',
+    slug: String(staticState.slug).trim(),
+    name: (String(staticState.name).trim() || String(staticState.slug).trim()),
+    canvas: { width: cw, height: ch },
+    hotspot: {
+      x: clamp(Number(staticState.hotspot.x) || 0, 0, cw),
+      y: clamp(Number(staticState.hotspot.y) || 0, 0, ch),
+    },
+    scale: clamp(Number(staticState.scale) || 1, 0.2, 4),
+    mirror: !!staticState.mirror,
+    particles: !!staticState.particles,
+    follow: { x: Number(staticState.follow.x) || 0, y: Number(staticState.follow.y) || 0 },
+    animations: { idle: { frames: [staticState.frame.dataURL], fps: 1, loop: true } },
+    sounds: {},
+  };
+  try {
+    const res = await fetch('/api/save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    let data;
+    try { data = await res.json(); }
+    catch (e) { throw new Error('服务返回了非 JSON 内容（HTTP ' + res.status + '）'); }
+    if (!res.ok || !data.ok) {
+      renderSaveError(data.error || ('生成失败（HTTP ' + res.status + '）'), STATIC_RESULT_UI);
+      toast('生成失败，请查看右侧提示', 'err');
+    } else {
+      renderResult(data, STATIC_RESULT_UI);
+      toast(data.message || '静态皮肤已生成', 'ok');
+      loadPacks();
+    }
+  } catch (e) {
+    renderSaveError('无法连接本地服务：' + e.message, STATIC_RESULT_UI);
+    toast('无法连接本地服务', 'err');
+  } finally {
+    staticState.saving = false;
+    staticSaveBtn.innerHTML = '生成静态鼠标皮肤';
+    refreshStatic();
+  }
+}
+function bindStatic() {
+  $s('s-name').addEventListener('input', e => { staticState.name = e.target.value; });
+  $s('s-slug').addEventListener('input', e => {
+    let v = e.target.value.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, 41);
+    if (e.target.value !== v) e.target.value = v;
+    staticState.slug = v;
+    refreshStatic();
+  });
+  const numField = (id, get, set, opts) => {
+    const el = $s(id);
+    const { min, max, int = false, markTouch = false } = opts;
+    const lo = () => typeof min === 'function' ? min() : min;
+    const hi = () => typeof max === 'function' ? max() : max;
+    el.addEventListener('input', () => {
+      const raw = el.value.trim();
+      if (raw === '') return;
+      let x = Number(raw);
+      if (!Number.isFinite(x)) return;
+      if (int) x = Math.round(x);
+      set(x);
+      if (markTouch) staticState.canvasTouched = true;
+      refreshStatic();
+    });
+    el.addEventListener('blur', () => {
+      let x = Number(el.value);
+      if (el.value.trim() === '' || !Number.isFinite(x)) x = Number(get());
+      if (!Number.isFinite(x)) x = lo();
+      if (int) x = Math.round(x);
+      x = clamp(x, lo(), hi());
+      set(x);
+      el.value = fmtNum(x);
+      if (markTouch) staticState.canvasTouched = true;
+      refreshStatic();
+    });
+  };
+  numField('s-cw', () => staticState.canvas.width, v => { staticState.canvas.width = v; }, { min: 32, max: 2048, int: true, markTouch: true });
+  numField('s-ch', () => staticState.canvas.height, v => { staticState.canvas.height = v; }, { min: 32, max: 2048, int: true, markTouch: true });
+  numField('s-hx', () => staticState.hotspot.x, v => { staticState.hotspot.x = v; }, { min: 0, max: () => staticState.canvas.width });
+  numField('s-hy', () => staticState.hotspot.y, v => { staticState.hotspot.y = v; }, { min: 0, max: () => staticState.canvas.height });
+  numField('s-scale', () => staticState.scale, v => { staticState.scale = v; }, { min: 0.2, max: 4 });
+  numField('s-fx', () => staticState.follow.x, v => { staticState.follow.x = v; }, { min: -400, max: 400, int: true });
+  numField('s-fy', () => staticState.follow.y, v => { staticState.follow.y = v; }, { min: -400, max: 400, int: true });
+  $s('s-mirror').addEventListener('change', e => { staticState.mirror = e.target.checked; });
+  $s('s-particles').addEventListener('change', e => { staticState.particles = e.target.checked; });
+
+  staticDropzone.addEventListener('click', () => staticFileInput.click());
+  staticDropzone.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    if (e.target !== staticDropzone) return;
+    e.preventDefault();
+    staticFileInput.click();
+  });
+  staticFileInput.addEventListener('change', () => {
+    const files = Array.from(staticFileInput.files || []);
+    staticFileInput.value = '';
+    ingestStaticFiles(files);
+  });
+  staticDropzone.addEventListener('dragover', e => {
+    if (!(e.dataTransfer && (e.dataTransfer.types || []).includes('Files'))) return;
+    e.preventDefault();
+    staticDropzone.classList.add('dragover');
+  });
+  staticDropzone.addEventListener('dragleave', e => {
+    if (!staticDropzone.contains(e.relatedTarget)) staticDropzone.classList.remove('dragover');
+  });
+  staticDropzone.addEventListener('drop', e => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (!files || !files.length) return;
+    e.preventDefault();
+    staticDropzone.classList.remove('dragover');
+    ingestStaticFiles(files);
+  });
+
+  $s('staticClearBtn').addEventListener('click', clearStaticFrame);
+  $s('staticScreenGrab').addEventListener('click', staticScreenGrab);
+  $s('staticSaveBtn').addEventListener('click', handleStaticSave);
+  $s('staticMatteToggle').addEventListener('click', () => {
+    const panel = $s('staticMattePanel');
+    panel.hidden = !panel.hidden;
+    $s('staticMatteToggle').classList.toggle('active', !panel.hidden);
+    setStaticPvStatus(!panel.hidden ? '调好羽化后点「开始抠图」，支持原图对比与撤销' : '按 ⌘⇧4 截图后 ⌘V 直接粘贴，或用「截屏取图」写入单帧');
+  });
+  $s('staticMatteColorMode').addEventListener('change', syncStaticMatteModeUI);
+  $s('staticMatteTol').addEventListener('input', e => { $s('staticMatteTolVal').textContent = e.target.value; });
+  $s('staticMatteFeather').addEventListener('input', e => { $s('staticMatteFeatherVal').textContent = e.target.value; });
+  $s('staticMatteApply').addEventListener('click', applyStaticMatte);
+  $s('staticMatteUndo').addEventListener('click', undoStaticMatte);
+  $s('staticMatteCompare').addEventListener('click', () => {
+    staticState.matteCompare = !staticState.matteCompare;
+    refreshStatic();
+    drawStaticPreview();
+    setStaticPvStatus(staticState.matteCompare ? '正在显示抠图前的原图（再点切回）' : '正在显示抠图结果');
+  });
+
+  $s('s-name').value = staticState.name;
+  $s('s-slug').value = staticState.slug;
+  $s('s-scale').value = fmtNum(staticState.scale);
+  $s('s-fx').value = fmtNum(staticState.follow.x);
+  $s('s-fy').value = fmtNum(staticState.follow.y);
+  $s('s-mirror').checked = staticState.mirror;
+  $s('s-particles').checked = staticState.particles;
+  syncStaticCanvasInputs();
+  renderStaticThumb();
+  syncStaticMatteModeUI();
+  refreshStatic();
+}
+
 /* ============================== 启动 ============================== */
+bindStatic();
 buildAnimCards();
 buildSoundCards();
 buildTabs();
@@ -2123,5 +2831,6 @@ refresh();
 loadInfo();
 requestAnimationFrame(tick);
 </script>
+<script src="/atlas.js"></script>
 </body>
 </html>
